@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Princess Logo</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #ffe0f0 0%, #f8d0ff 50%, #ffd6ec 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', sans-serif;
+      gap: 32px;
+    }
+    h1 {
+      color: #c0408a;
+      font-size: 2rem;
+      letter-spacing: 0.1em;
+      text-shadow: 2px 2px 8px #ffb0d8;
+    }
+    .logo-box {
+      background: white;
+      border-radius: 32px;
+      padding: 32px;
+      box-shadow: 0 8px 48px #e888cc55;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+    .sizes {
+      display: flex;
+      gap: 32px;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .size-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .size-label {
+      font-size: 0.85rem;
+      color: #aa6088;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+    }
+    .dl-btn {
+      margin-top: 16px;
+      background: linear-gradient(135deg, #e0549e, #9b4faa);
+      color: white;
+      border: none;
+      border-radius: 50px;
+      padding: 14px 40px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.08em;
+      text-decoration: none;
+      box-shadow: 0 4px 20px #e0549e55;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .dl-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px #e0549e88;
+    }
+    footer {
+      color: #cc80aa;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <h1>👑 Princess Logo ✨</h1>
+  <div class="logo-box">
+    <div class="sizes">
+      <div class="size-item">
+        <img src="/logo-princess.svg" width="100" height="100" alt="logo small">
+        <span class="size-label">100px</span>
+      </div>
+      <div class="size-item">
+        <img src="/logo-princess.svg" width="200" height="200" alt="logo medium">
+        <span class="size-label">200px</span>
+      </div>
+      <div class="size-item">
+        <img src="/logo-princess.svg" width="320" height="320" alt="logo large">
+        <span class="size-label">320px</span>
+      </div>
+    </div>
+    <a class="dl-btn" href="/logo-princess.svg" download="logo-princess.svg">⬇ Download SVG</a>
+  </div>
+  <footer>© 2026 · Princess in the Palace</footer>
+</body>
+</html>

@@ -1,0 +1,210 @@
+@import "tailwindcss";
+
+/* ============================================================
+   BizDrive — Corporate Identity & Design System
+   น้ำเงินกรม #1B3A8C · เหลืองทอง #F4C20F · ส้ม CTA #F97316
+   พื้น soft #F4F8FF · การ์ดขาว rounded-14 · เงานุ่มโทนน้ำเงิน
+   ============================================================ */
+@theme {
+  --color-brand-blue: #1B3A8C;
+  --color-brand-blue-dark: #10265F;
+  --color-brand-sky: #0EA5E9;
+  --color-brand-yellow: #F4C20F;
+  --color-brand-orange: #F97316;
+  --color-brand-mint: #10B981;
+  --color-ink: #111827;
+  --color-muted: #526071;
+  --color-soft: #F4F8FF;
+  --color-line: #DFE7F3;
+
+  /* เงานุ่มโทนน้ำเงิน (BizDrive) */
+  --shadow-brand-sm: 0 8px 20px rgba(16,38,95,0.08);
+  --shadow-brand-md: 0 16px 40px rgba(16,38,95,0.10);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background-color: #F4F8FF;
+  color: #111827;                     /* ink */
+  font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  font-weight: 400;                   /* BizDrive: body = 400 */
+  line-height: 1.65;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* ตัวเลขสถิติ/ราคา = tabular-nums (BizDrive) */
+td, th, .tabular-nums, [class*="text-"] { font-variant-numeric: tabular-nums; }
+
+/* Focus ring ส้ม (BizDrive accessibility) */
+:focus-visible {
+  outline: 3px solid rgba(249,115,22,0.65);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* ── Global text scale-up ── */
+/* Labels / captions */
+.text-xs  { font-size: 0.8rem  !important; font-weight: 500; }
+.text-sm  { font-size: 0.9rem  !important; font-weight: 500; }
+.text-base{ font-size: 1rem    !important; font-weight: 500; }
+.text-lg  { font-size: 1.15rem !important; font-weight: 600; }
+.text-xl  { font-size: 1.3rem  !important; font-weight: 700; }
+.text-2xl { font-size: 1.65rem !important; font-weight: 800; }
+.text-3xl { font-size: 2rem    !important; font-weight: 800; }
+
+/* Gray text — force readable contrast */
+.text-gray-400 { color: #64748b !important; }
+.text-gray-500 { color: #475569 !important; }
+.text-gray-600 { color: #334155 !important; }
+.text-gray-700 { color: #1e293b !important; }
+.text-gray-900 { color: #0f172a !important; }
+
+/* Table cells — always readable */
+td, th {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #1e293b;
+}
+th {
+  font-weight: 700;
+  color: #526071;              /* muted */
+  letter-spacing: 0.02em;
+}
+thead th {
+  background: #F4F8FF;         /* soft header band */
+}
+thead th:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+thead th:last-child  { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+
+/* row hover BizDrive */
+tbody tr { transition: background 0.15s ease; }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #F4F8FF; }
+::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #1B3A8C; }
+
+/* ── Cards (BizDrive) ── */
+.card,
+.glass-card {
+  background: #ffffff;
+  border: 1px solid #DFE7F3;
+  border-radius: 14px;
+  box-shadow: 0 8px 20px rgba(16,38,95,0.08);
+}
+
+.card-hover {
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px rgba(16,38,95,0.10);
+  border-color: rgba(27,58,140,0.25);
+}
+
+/* Section kicker — แคปซูล gradient น้ำเงิน + จุดเหลือง */
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9999px;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: linear-gradient(135deg, #1b3a8c, #2a52b8);
+  color: #fff;
+}
+.kicker::before {
+  content: "";
+  width: 6px; height: 6px; border-radius: 9999px;
+  background: #F4C20F;
+  box-shadow: 0 0 0 3px rgba(244,194,15,0.25);
+}
+
+/* ── Sidebar ── */
+.sidebar-brand {
+  background: linear-gradient(180deg, #1B3A8C 0%, #2a52b8 100%);
+}
+
+/* ── Buttons ── */
+.theme-blue {
+  background: #1B3A8C;
+  color: #ffffff;
+  border-radius: 9999px;
+  padding: 0.5rem 1.25rem;
+  font-weight: 700;
+  transition: background 0.2s;
+}
+.theme-blue:hover { background: #2a52b8; }
+
+.theme-orange {
+  background: #F97316;
+  color: #ffffff;
+  border-radius: 9999px;
+  padding: 0.5rem 1.25rem;
+  font-weight: 700;
+  transition: background 0.2s;
+}
+.theme-orange:hover { background: #ea6c0a; }
+
+/* ── Status / trend ── */
+.trend-up      { color: #16a34a; font-weight: 700; }
+.trend-down    { color: #dc2626; font-weight: 700; }
+.trend-neutral { color: #475569; font-weight: 600; }
+
+.status-connected    { color: #16a34a; }
+.status-failed       { color: #dc2626; }
+.status-expired      { color: #ca8a04; }
+.status-disconnected { color: #64748b; }
+
+/* ── Table rows ── */
+.table-row-hover:hover { background: #eef3fb; }
+
+/* ── Glass / legacy ── */
+.glass {
+  background: rgba(255,255,255,0.95);
+  backdrop-filter: blur(12px);
+  border: 1px solid #DFE7F3;
+}
+
+.orange-gradient { background: linear-gradient(135deg, #F97316, #fb923c); }
+.orange-glow     { box-shadow: 0 0 20px rgba(249,115,22,0.25); }
+
+/* TikTok */
+.tiktok-gradient { background: linear-gradient(135deg, #FE2C55 0%, #25F4EE 100%); }
+.tiktok-gradient-text {
+  background: linear-gradient(135deg, #FE2C55 0%, #25F4EE 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ── Animations ── */
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-in { animation: fade-in 0.3s ease-out; }
+
+@keyframes pulse-orange {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.5; }
+}
+.animate-pulse-orange { animation: pulse-orange 2s infinite; }
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 10px rgba(249,115,22,0.3); }
+  50%       { box-shadow: 0 0 25px rgba(249,115,22,0.6); }
+}
+.animate-pulse-glow { animation: pulse-glow 2s infinite; }

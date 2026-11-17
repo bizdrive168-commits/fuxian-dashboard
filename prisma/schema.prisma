@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         String   @default("admin")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  apiConnections ApiConnection[]
+  settings       Settings[]
+}
+
+model ApiConnection {
+  id                    Int       @id @default(autoincrement())
+  userId                Int
+  platform              String    @default("mock")
+  partnerId             String?
+  partnerKeyEncrypted   String?
+  accessTokenEncrypted  String?
+  refreshTokenEncrypted String?
+  shopId                String?
+  merchantId            String?
+  apiBaseUrl            String?
+  region                String    @default("TH")
+  connectionStatus      String    @default("not_connected")
+  tokenExpiredAt        DateTime?
+  lastSyncAt            DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Order {
+  id              Int       @id @default(autoincrement())
+  platform        String    @default("shopee")
+  shopId          String    @default("mock_shop")
+  orderId         String    @unique
+  orderStatus     String
+  createTime      DateTime
+  paidTime        DateTime?
+  shipByDate      DateTime?
+  buyerUsername   String?
+  buyerRegion     String?
+  totalAmount     Float     @default(0)
+  netAmount       Float     @default(0)
+  voucherDiscount Float     @default(0)
+  shippingFee     Float     @default(0)
+  paymentMethod   String?
+  cancelReason    String?
+  refundStatus    String?
+  rawDataJson     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model OrderItem {
+  id             Int      @id @default(autoincrement())
+  orderId        Int
+  itemId         String
+  itemName       String
+  skuId          String?
+  skuName        String?
+  quantity       Int      @default(1)
+  itemPrice      Float    @default(0)
+  totalPrice     Float    @default(0)
+  discountAmount Float    @default(0)
+  rawDataJson    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id])
+}
+
+model Product {
+  id             Int      @id @default(autoincrement())
+  platform       String   @default("shopee")
+  shopId         String   @default("mock_shop")
+  itemId         String
+  itemName       String
+  itemImage      String?
+  categoryId     String?
+  categoryName   String?
+  skuId          String?
+  skuName        String?
+  stock          Int      @default(0)
+  price          Float    @default(0)
+  status         String   @default("active")
+  date           DateTime?
+  gmv            Float    @default(0)
+  netSales       Float    @default(0)
+  orders         Int      @default(0)
+  unitsSold      Int      @default(0)
+  adSpend        Float    @default(0)
+  impressions    Int      @default(0)
+  clicks         Int      @default(0)
+  ctr            Float    @default(0)
+  roas           Float    @default(0)
+  conversionRate Float    @default(0)
+  refundRate     Float    @default(0)
+  rawDataJson    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model AdsCampaign {
+  id             Int       @id @default(autoincrement())
+  platform       String    @default("shopee")
+  shopId         String    @default("mock_shop")
+  campaignId     String
+  campaignName   String
+  campaignType   String    @default("search_ads")
+  campaignStatus String    @default("active")
+  startDate      DateTime?
+  endDate        DateTime?
+  budget         Float     @default(0)
+  adSpend        Float     @default(0)
+  gmv            Float     @default(0)
+  orders         Int       @default(0)
+  impressions    Int       @default(0)
+  clicks         Int       @default(0)
+  ctr            Float     @default(0)
+  cpc            Float     @default(0)
+  cpm            Float     @default(0)
+  roas           Float     @default(0)
+  costPerOrder   Float     @default(0)
+  conversionRate Float     @default(0)
+  currency       String    @default("THB")
+  rawDataJson    String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model AdsKeyword {
+  id          Int      @id @default(autoincrement())
+  platform    String   @default("shopee")
+  shopId      String   @default("mock_shop")
+  campaignId  String
+  keyword     String
+  matchType   String   @default("broad")
+  bidPrice    Float    @default(0)
+  impressions Int      @default(0)
+  clicks      Int      @default(0)
+  ctr         Float    @default(0)
+  cpc         Float    @default(0)
+  orders      Int      @default(0)
+  gmv         Float    @default(0)
+  roas        Float    @default(0)
+  status      String   @default("active")
+  rawDataJson String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model DailyMetric {
+  id                Int      @id @default(autoincrement())
+  platform          String   @default("shopee")
+  shopId            String   @default("mock_shop")
+  date              DateTime
+  gmv               Float    @default(0)
+  netSales          Float    @default(0)
+  adSpend           Float    @default(0)
+  orders            Int      @default(0)
+  paidOrders        Int      @default(0)
+  cancelledOrders   Int      @default(0)
+  returnedOrders    Int      @default(0)
+  unitsSold         Int      @default(0)
+  impressions       Int      @default(0)
+  clicks            Int      @default(0)
+  ctr               Float    @default(0)
+  roas              Float    @default(0)
+  costPerOrder      Float    @default(0)
+  averageOrderValue Float    @default(0)
+  conversionRate    Float    @default(0)
+  currency          String   @default("THB")
+  rawDataJson       String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model SyncLog {
+  id              Int       @id @default(autoincrement())
+  platform        String    @default("mock")
+  syncType        String    @default("manual")
+  dataType        String
+  syncStatus      String    @default("success")
+  totalRecords    Int       @default(0)
+  successRecords  Int       @default(0)
+  failedRecords   Int       @default(0)
+  errorMessage    String?
+  startedAt       DateTime  @default(now())
+  finishedAt      DateTime?
+  durationSeconds Float?
+  triggeredBy     String    @default("user")
+  createdAt       DateTime  @default(now())
+}
+
+model Settings {
+  id                 Int      @id @default(autoincrement())
+  userId             Int
+  defaultDateRange   String   @default("last_7_days")
+  autoSyncEnabled    Boolean  @default(false)
+  autoSyncInterval   String   @default("manual")
+  currency           String   @default("THB")
+  timezone           String   @default("Asia/Bangkok")
+  roasAlertThreshold Float    @default(1.0)
+  lowStockThreshold  Int      @default(10)
+  demoMode           Boolean  @default(true)
+  theme              String   @default("dark")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}

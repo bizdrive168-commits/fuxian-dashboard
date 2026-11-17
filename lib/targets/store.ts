@@ -1,0 +1,215 @@
+// ที่เก็บเป้ายอดขาย + ตัวอ่านยอดจริงรายวันจากทุกแหล่ง
+// เก็บเป้าเป็นแถว JSON ใน shopee_sync_logs (dataType = 'sales_target') แบบเดียวกับ cancellation_snapshot
+// — ฐานข้อมูล production ไม่ให้แอปสร้างตารางเอง (DDL ทำผ่าน migration แยก) จึงใช้ตารางที่มีอยู่แล้ว
+// ทุกครั้งที่บันทึก = เพิ่มแถวใหม่ทั้งชุด แถวล่าสุดคือค่าปัจจุบัน แถวเก่าคือประวัติการแก้ไข
+import { prisma } from '@/lib/db/prisma'
+import { getCommercePool } from '@/lib/db/pool'
+import { salesReports } from '@/lib/daily-ads/store'
+import { savedAgentDays, missingTable } from '@/lib/crm/store'
+import { baselineRows, mergeRows } from '@/lib/crm/model'
+import {
+  CHANNEL_KEYS, SHEET_CHANNEL, addMonths, dateRange, dailyTargets, emptyConfig, monthsBetween, parseConfig, resolveMonths, thaiNow,
+  type DayRow, type MonthTarget, type ResolvedMonth, type TargetChannel, type TargetConfig,
+} from './model'
+
+export const TARGET_DATA_TYPE = 'sales_target'
+export class TargetConflictError extends Error {}
+
+export interface TargetChange { month: string; before: MonthTarget | null; after: MonthTarget | null; actor: string; at: string }
+interface StoredPayload { config: TargetConfig; change?: TargetChange }
+
+function parsePayload(text: unknown): StoredPayload | null {
+  if (typeof text !== 'string') return null
+  try { const j = JSON.parse(text); return { config: parseConfig(j?.config), change: j?.change } } catch { return null }
+}
+
+export async function loadTargetConfig(): Promise<{ revision: number; config: TargetConfig; updatedAt: string | null }> {
+  const row = await prisma.syncLog.findFirst({ where: { dataType: TARGET_DATA_TYPE }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] })
+  const payload = row ? parsePayload(row.syncStatus) : null
+  return { revision: row ? Number(row.id) : 0, config: payload?.config ?? emptyConfig(), updatedAt: row?.createdAt ? new Date(row.createdAt).toISOString() : null }
+}
+
+export async function targetHistory(limit = 30): Promise<(TargetChange & { revision: number })[]> {
+  const rows = await prisma.syncLog.findMany({ where: { dataType: TARGET_DATA_TYPE }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limit })
+  return rows.flatMap((r: any) => {
+    const p = parsePayload(r.syncStatus)
+    return p?.change ? [{ ...p.change, revision: Number(r.id) }] : []
+  })
+}
+
+/** บันทึกเป้า 1 เดือน (target = null คือล้างเป้าเดือนนั้น) — ต้องส่ง revision ที่เห็นล่าสุดมา กันเขียนทับกัน */
+export async function saveMonthTarget(month: string, target: MonthTarget | null, baseRevision: number, actor: string) {
+  const current = await loadTargetConfig()
+  if (current.revision !== baseRevision) throw new TargetConflictError('มีคนแก้เป้าไปแล้ว กรุณาโหลดข้อมูลล่าสุดก่อนบันทึก')
+  const config: TargetConfig = { version: 1, months: { ...current.config.months } }
+  const before = config.months[month] ?? null
+  if (target) config.months[month] = target
+  else delete config.months[month]
+  const at = new Date()
+  const change: TargetChange = { month, before, after: target, actor, at: at.toISOString() }
+  const row = await prisma.syncLog.create({
+    data: { platform: 'all', dataType: TARGET_DATA_TYPE, syncStatus: JSON.stringify({ config, change }), totalRecords: Object.keys(config.months).length, createdAt: at },
+  })
+  return { revision: Number(row?.id ?? 0), config }
+}
+
+const SYNCED: TargetChannel[] = ['shopee', 'lazada', 'tiktok']
+
+// ── ออเดอร์เพจ FB / LINE จากระบบออเดอร์ (fuxian-orders) ───────────────────────
+// แอดมินโพสต์สรุปออเดอร์ในกลุ่ม Telegram → บอทบันทึกลง oms_orders พร้อมระบุว่าเป็น facebook หรือ line
+// แดชบอร์ดอ่านผ่าน view ยอดรวมรายวัน (db/dashboard-oms-daily-sales.sql) ไม่แตะข้อมูลลูกค้า
+/** วันแรกที่บอทกลุ่ม Telegram รับออเดอร์ (ระบบเริ่ม 22 ต.ค. 69) — ก่อนหน้านี้ใช้หน้าบันทึกยอดขายรายวัน */
+export const OMS_SALES_FROM = '2026-10-22'
+export const OMS_CHANNELS: TargetChannel[] = ['facebook', 'line']
+/** ฉบับร่าง = ข้อมูลไม่ครบยังไม่ใช่ออเดอร์จริง · ยกเลิก = ไม่ได้ขาย */
+export const OMS_EXCLUDED_STATUSES = ['draft', 'cancelled']
+const OMS_TENANT = 'fuxian'
+
+/** ยอด CRM รายวัน จากหน้า CRM telesales (รูปตั้งต้น + ที่กรอกบนเว็บ เหมือนหน้า /crm) รวมทุกคน
+ *  แถวที่ยังไม่กรอกยอด (sales และ orders ว่าง) ไม่นับ · ตาราง crm_agent_days ยังไม่มี = ใช้รูปตั้งต้นอย่างเดียว */
+export async function loadCrmDaily(from: string, to: string): Promise<Map<string, { sales: number; orders: number }>> {
+  let saved: Awaited<ReturnType<typeof savedAgentDays>> = []
+  try { saved = await savedAgentDays() } catch (e) {
+    if (!missingTable(e)) { console.error('targets: อ่านยอด CRM ไม่ได้', e); return new Map() }
+  }
+  return crmDaily(mergeRows(baselineRows(), saved), from, to)
+}
+
+export function crmDaily(rows: { date: string; sales: number | null; orders: number | null }[], from: string, to: string) {
+  const out = new Map<string, { sales: number; orders: number }>()
+  for (const r of rows) {
+    if (r.date < from || r.date > to || (r.sales == null && r.orders == null)) continue
+    const cur = out.get(r.date) ?? { sales: 0, orders: 0 }
+    cur.sales += r.sales ?? 0; cur.orders += r.orders ?? 0
+    out.set(r.date, cur)
+  }
+  return out
+}
+
+export interface OmsDaily { available: boolean; error?: string; values: Map<string, { sales: number; orders: number }> }
+
+export async function loadOmsDaily(from: string, to: string): Promise<OmsDaily> {
+  const values = new Map<string, { sales: number; orders: number }>()
+  if (to < OMS_SALES_FROM) return { available: true, values }
+  try {
+    const { rows } = await getCommercePool().query(
+      `SELECT day::text AS day, platform, sum(orders)::int AS orders, sum(total)::float8 AS total
+         FROM commerce.dashboard_oms_daily_sales
+        WHERE tenant = $1 AND platform = ANY($2) AND NOT (status = ANY($3)) AND day BETWEEN $4 AND $5
+        GROUP BY 1, 2`,
+      [OMS_TENANT, OMS_CHANNELS, OMS_EXCLUDED_STATUSES, [from, OMS_SALES_FROM].sort()[1], to],
+    )
+    for (const r of rows) values.set(`${r.platform}:${String(r.day).slice(0, 10)}`, { sales: Number(r.total) || 0, orders: Number(r.orders) || 0 })
+    return { available: true, values }
+  } catch (e) {
+    // view ยังไม่ถูกสร้าง/ยังไม่ได้ให้สิทธิ์ → ถอยไปใช้หน้าบันทึกยอดขายเหมือนเดิม และบอกบนหน้าเว็บ
+    return { available: false, error: e instanceof Error ? e.message : String(e), values }
+  }
+}
+
+/** ยอดของช่อง Facebook / LINE ในวันหนึ่ง เลือกแหล่งตามลำดับ
+ *  1) ระบบออเดอร์ (ตั้งแต่ OMS_SALES_FROM ถึงวันนี้) — วันที่ไม่มีออเดอร์ = ขายได้ 0 จริง ไม่ใช่ "ไม่มีข้อมูล"
+ *  2) หน้าบันทึกยอดขายรายวัน  3) ยอดจากบอทสรุปยอด Facebook (เฉพาะ FB, มีถึง 21 ก.ค. 69) */
+export function pickOwnChannel(input: {
+  channel: TargetChannel; date: string; today: string; omsAvailable: boolean
+  oms?: { sales: number; orders: number }; sheet?: { sales: number | null; orders: number | null }; botSales?: number
+  crm?: { sales: number; orders: number }
+}): { sales: number | null; orders: number | null; source: 'oms' | 'sheet' | 'bot' | 'crm' | 'none' } {
+  const { channel, date, today, omsAvailable, oms, sheet, botSales, crm } = input
+  if (OMS_CHANNELS.includes(channel) && omsAvailable && date >= OMS_SALES_FROM && date <= today) {
+    return { sales: oms?.sales ?? 0, orders: oms?.orders ?? 0, source: 'oms' }
+  }
+  // CRM: หน้า CRM telesales (ยอดรายคน รายวัน) คือที่ทีมกรอกจริง (เจ้าของ 17 พ.ย. "CRM มีข้อมูลแล้ว เอาไปกรอกสิ")
+  // วันที่ทีมยังไม่กรอก = ไม่มีข้อมูล (ไม่ใช่ขายได้ 0) → ถอยไปหน้าบันทึกยอดตามเดิม
+  if (channel === 'crm' && crm) return { sales: crm.sales, orders: crm.orders, source: 'crm' }
+  if (sheet && sheet.sales !== null) return { sales: sheet.sales, orders: sheet.orders, source: 'sheet' }
+  if (channel === 'facebook' && (botSales ?? 0) > 0) return { sales: botSales!, orders: null, source: 'bot' }
+  return { sales: null, orders: null, source: 'none' }
+}
+const dayKey = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10)
+
+export interface TargetData {
+  rows: DayRow[]
+  months: Record<string, ResolvedMonth>
+  freshness: Record<TargetChannel, string | null>
+  lastSync: Record<string, string | null>
+  oms: { available: boolean; from: string; error?: string }
+}
+
+/** ยอดจริงรายวันของทุกช่อง + เป้ารายวัน ตั้งแต่ from ถึง to
+ *  - Shopee / Lazada / TikTok: ตาราง daily_metrics ที่บอทซิงก์เข้าเอง (แหล่งเดียว ไม่บวกยอดที่กรอกมือซ้ำ)
+ *  - Facebook: ยอดที่กรอกในหน้าบันทึกยอดขายรายวัน ถ้าวันนั้นไม่ได้กรอกใช้ยอดจากบอท (มีถึง 21 ก.ค. 69)
+ *    แถว Facebook ใน daily_metrics หลังจากนั้นมีแต่ค่าแอด ยอดเป็น 0 ทุกวัน = "ไม่มีข้อมูล" ไม่ใช่ "ขายไม่ได้"
+ *  - LINE / CRM: หน้าบันทึกยอดขายรายวันเท่านั้น */
+export async function loadTargetData(from: string, to: string, config: TargetConfig): Promise<TargetData> {
+  const months = monthsBetween(from, to)
+  const [metrics, reports, lastSyncRows, latestRows, oms] = await Promise.all([
+    prisma.dailyMetric.findMany({
+      where: { date: { gte: new Date(from + 'T00:00:00.000Z'), lte: new Date(to + 'T23:59:59.999Z') }, platform: { in: [...SYNCED, 'facebook'] } },
+      orderBy: { date: 'asc' },
+    }),
+    // ย้อนไป 24 เดือนเพื่อหาเป้าจากชีตไว้ยกมาใช้ — ไม่งั้นช่วงสั้น ๆ (มุมมองรายวัน) จะหาเป้าเดือนก่อนไม่เจอ
+    salesReports(monthsBetween(addMonths(months[0], -24) + '-01', to)).catch(() => ({} as Awaited<ReturnType<typeof salesReports>>)),
+    Promise.all(SYNCED.map(p => prisma.syncLog.findFirst({ where: { platform: p, dataType: 'daily_metrics' }, orderBy: { createdAt: 'desc' } }))),
+    Promise.all(SYNCED.map(p => prisma.dailyMetric.findFirst({ where: { platform: p }, orderBy: { date: 'desc' } }))),
+    loadOmsDaily(from, to),
+  ])
+  const crm = await loadCrmDaily(from, to)
+  const today = thaiNow().today
+
+  const sheetTargets: Record<string, MonthTarget> = {}
+  for (const [m, rep] of Object.entries(reports)) {
+    const channels: MonthTarget['channels'] = {}
+    for (const [name, amount] of Object.entries(rep.targets ?? {})) if (SHEET_CHANNEL[name] && Number.isFinite(amount)) channels[SHEET_CHANNEL[name]] = Number(amount)
+    if (Object.keys(channels).length) sheetTargets[m] = { channels }
+  }
+  const resolved = resolveMonths(months, config, sheetTargets)
+  const targetByDate: Record<string, Partial<Record<TargetChannel, number>>> = {}
+  for (const m of months) Object.assign(targetByDate, dailyTargets(m, resolved[m].target))
+
+  const metricMap = new Map<string, { gmv: number; orders: number }>()
+  for (const r of metrics as any[]) {
+    const k = `${r.platform}:${dayKey(r.date)}`
+    const cur = metricMap.get(k) ?? { gmv: 0, orders: 0 }
+    cur.gmv += Number(r.gmv ?? 0); cur.orders += Number(r.orders ?? 0)
+    metricMap.set(k, cur)
+  }
+  const sheetMap = new Map<string, { sales: number | null; orders: number | null }>()
+  for (const rep of Object.values(reports)) for (const r of rep.rows) {
+    if (r.date < from || r.date > to) continue
+    const ch = SHEET_CHANNEL[r.channel]
+    if (ch) sheetMap.set(`${ch}:${r.date}`, { sales: r.sales, orders: r.orders })
+  }
+
+  const rows: DayRow[] = dateRange(from, to).map(date => {
+    const actual: DayRow['actual'] = {}, orders: DayRow['orders'] = {}
+    for (const ch of CHANNEL_KEYS) {
+      if (SYNCED.includes(ch)) {
+        const m = metricMap.get(`${ch}:${date}`)
+        actual[ch] = m ? m.gmv : null
+        orders[ch] = m ? m.orders : null
+      } else {
+        const picked = pickOwnChannel({
+          channel: ch, date, today, omsAvailable: oms.available,
+          oms: oms.values.get(`${ch}:${date}`), sheet: sheetMap.get(`${ch}:${date}`),
+          botSales: ch === 'facebook' ? metricMap.get(`facebook:${date}`)?.gmv : undefined,
+          crm: ch === 'crm' ? crm.get(date) : undefined,
+        })
+        actual[ch] = picked.sales; orders[ch] = picked.orders
+      }
+    }
+    return { date, actual, orders, target: targetByDate[date] ?? {} }
+  })
+
+  const freshness = {} as Record<TargetChannel, string | null>
+  SYNCED.forEach((p, i) => { freshness[p] = latestRows[i]?.date ? dayKey(latestRows[i].date) : null })
+  // ช่องจากระบบออเดอร์: วันที่ไม่มีออเดอร์ได้ 0 ทุกวัน → "ข้อมูลถึง" ต้องดูวันล่าสุดที่มีออเดอร์จริง ไม่งั้นบอทล่มก็ยังขึ้นว่าสด
+  for (const ch of CHANNEL_KEYS.filter(c => !SYNCED.includes(c))) {
+    const fromOms = oms.available && OMS_CHANNELS.includes(ch)
+    freshness[ch] = rows.filter(r => r.actual[ch] !== null && r.actual[ch] !== undefined && (!fromOms || r.actual[ch]! > 0)).at(-1)?.date ?? null
+  }
+  const lastSync: Record<string, string | null> = {}
+  SYNCED.forEach((p, i) => { lastSync[p] = lastSyncRows[i]?.createdAt ? new Date(lastSyncRows[i].createdAt).toISOString() : null })
+  if (!oms.available) console.error('targets: อ่านยอดจากระบบออเดอร์ไม่ได้', oms.error)
+  return { rows, months: resolved, freshness, lastSync, oms: { available: oms.available, from: OMS_SALES_FROM, ...(oms.available ? {} : { error: 'ยังอ่านยอดจากระบบออเดอร์ไม่ได้' }) } }
+}

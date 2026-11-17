@@ -1,0 +1,19 @@
+import { NextResponse } from 'next/server'
+import type { NextRequest } from 'next/server'
+import { OLD_HOSTS, SITE_ORIGIN } from '@/lib/site-url'
+
+function privateResponse(response:NextResponse){response.headers.set('Cache-Control','private, no-store');return response}
+
+// ถอดระบบล็อกอิน Admin ออกแล้ว (3 พ.ย. 69) — ทุกหน้าของแดชบอร์ดเปิดดูได้โดยไม่ต้องล็อกอิน
+// ส่วนที่ยังตรวจสิทธิ์ในตัวเอง: /daily-sales และ /stock (บัญชีพนักงาน BizDrive), /api/sync/push (x-sync-secret)
+export async function proxy(request: NextRequest) {
+  // ชื่อเก่า → พาหน้าเว็บไปชื่อใหม่ (ไม่แตะ /api เพราะมีบอท/ชีตยิงอยู่)
+  const host=(request.headers.get('host')??'').toLowerCase()
+  if(OLD_HOSTS.includes(host)&&['GET','HEAD'].includes(request.method)&&!request.nextUrl.pathname.startsWith('/api/'))return privateResponse(NextResponse.redirect(SITE_ORIGIN+request.nextUrl.pathname+request.nextUrl.search,308))
+  if(process.env.COMMERCE_MAINTENANCE==='1'&&(!['GET','HEAD','OPTIONS'].includes(request.method)||request.nextUrl.pathname.endsWith('/callback')))return NextResponse.json({error:'กำลังย้ายข้อมูล กรุณาลองใหม่อีกสักครู่'},{status:503,headers:{'Retry-After':'120'}})
+  return privateResponse(NextResponse.next())
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+}

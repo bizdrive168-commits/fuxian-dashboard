@@ -1,0 +1,194 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" style="stop-color:#fff0f8;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#ffd6ec;stop-opacity:1" />
+    </radialGradient>
+    <radialGradient id="faceGrad" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" style="stop-color:#fff3e8;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#ffd8b0;stop-opacity:1" />
+    </radialGradient>
+    <radialGradient id="dressGrad" cx="50%" cy="30%" r="70%">
+      <stop offset="0%" style="stop-color:#ffb3d9;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#e0549e;stop-opacity:1" />
+    </radialGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="2" dy="4" stdDeviation="4" flood-color="#d4608080" />
+    </filter>
+    <filter id="glow">
+      <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+      <feMerge>
+        <feMergeNode in="coloredBlur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background circle -->
+  <circle cx="200" cy="200" r="190" fill="url(#bgGrad)" />
+  <circle cx="200" cy="200" r="190" fill="none" stroke="#f0a0c8" stroke-width="4" stroke-dasharray="12,6" />
+
+  <!-- Palace towers (background) -->
+  <!-- Left tower -->
+  <rect x="38" y="155" width="52" height="120" rx="4" fill="#f9c0dc" stroke="#e888bb" stroke-width="2" />
+  <polygon points="38,155 64,118 90,155" fill="#e06aaa" stroke="#c04888" stroke-width="2" />
+  <rect x="50" y="200" width="16" height="24" rx="3" fill="#9b4faa" />
+  <circle cx="58" cy="114" r="7" fill="#ffd700" stroke="#e0a000" stroke-width="2" filter="url(#glow)" />
+  <!-- Left tower windows -->
+  <ellipse cx="58" cy="175" rx="9" ry="11" fill="#c8f0ff" stroke="#80c0e8" stroke-width="1.5" />
+  <!-- Left small tower -->
+  <rect x="22" y="185" width="30" height="90" rx="3" fill="#fbcde4" stroke="#e888bb" stroke-width="1.5" />
+  <polygon points="22,185 37,160 52,185" fill="#e888bb" stroke="#c04888" stroke-width="1.5" />
+  <circle cx="37" cy="156" r="5" fill="#ffd700" stroke="#e0a000" stroke-width="1.5" filter="url(#glow)" />
+
+  <!-- Right tower -->
+  <rect x="310" y="155" width="52" height="120" rx="4" fill="#f9c0dc" stroke="#e888bb" stroke-width="2" />
+  <polygon points="310,155 336,118 362,155" fill="#e06aaa" stroke="#c04888" stroke-width="2" />
+  <rect x="334" y="200" width="16" height="24" rx="3" fill="#9b4faa" />
+  <circle cx="336" cy="114" r="7" fill="#ffd700" stroke="#e0a000" stroke-width="2" filter="url(#glow)" />
+  <!-- Right tower windows -->
+  <ellipse cx="336" cy="175" rx="9" ry="11" fill="#c8f0ff" stroke="#80c0e8" stroke-width="1.5" />
+  <!-- Right small tower -->
+  <rect x="348" y="185" width="30" height="90" rx="3" fill="#fbcde4" stroke="#e888bb" stroke-width="1.5" />
+  <polygon points="348,185 363,160 378,185" fill="#e888bb" stroke="#c04888" stroke-width="1.5" />
+  <circle cx="363" cy="156" r="5" fill="#ffd700" stroke="#e0a000" stroke-width="1.5" filter="url(#glow)" />
+
+  <!-- Palace wall connecting towers -->
+  <rect x="62" y="210" width="276" height="90" rx="6" fill="#fbd8ee" stroke="#e888bb" stroke-width="2" />
+  <!-- Battlements -->
+  <rect x="70" y="200" width="18" height="18" rx="3" fill="#fbd8ee" stroke="#e888bb" stroke-width="2" />
+  <rect x="100" y="200" width="18" height="18" rx="3" fill="#fbd8ee" stroke="#e888bb" stroke-width="2" />
+  <rect x="130" y="200" width="18" height="18" rx="3" fill="#fbd8ee" stroke="#e888bb" stroke-width="2" />
+  <rect x="192" y="200" width="18" height="18" rx="3" fill="#fbd8ee" stroke="#e888bb" stroke-width="2" />
+  <rect x="254" y="200" width="18" height="18" rx="3" fill="#fbd8ee" stroke="#e888bb" stroke-width="2" />
+  <rect x="284" y="200" width="18" height="18" rx="3" fill="#fbd8ee" stroke="#e888bb" stroke-width="2" />
+  <rect x="314" y="200" width="18" height="18" rx="3" fill="#fbd8ee" stroke="#e888bb" stroke-width="2" />
+  <!-- Palace gate arch -->
+  <path d="M168,300 L168,240 Q200,215 232,240 L232,300 Z" fill="#9b4faa" stroke="#7a2880" stroke-width="2" />
+  <path d="M172,300 L172,242 Q200,220 228,242 L228,300 Z" fill="#7a1888" />
+  <!-- Palace windows -->
+  <ellipse cx="130" cy="250" rx="14" ry="17" fill="#c8f0ff" stroke="#80c0e8" stroke-width="2" />
+  <ellipse cx="270" cy="250" rx="14" ry="17" fill="#c8f0ff" stroke="#80c0e8" stroke-width="2" />
+
+  <!-- Princess body / dress -->
+  <!-- Skirt wide bottom -->
+  <ellipse cx="200" cy="315" rx="70" ry="28" fill="#ff8ec8" stroke="#d0508a" stroke-width="2" />
+  <!-- Dress skirt -->
+  <path d="M135,280 Q140,320 130,340 Q165,360 200,360 Q235,360 270,340 Q260,320 265,280 Q235,295 200,298 Q165,295 135,280 Z" fill="url(#dressGrad)" stroke="#d0508a" stroke-width="2" />
+  <!-- Dress skirt lace overlay -->
+  <path d="M140,285 Q142,315 134,335 Q165,352 200,353 Q235,352 266,335 Q258,315 260,285" fill="none" stroke="#ffaad8" stroke-width="2" stroke-dasharray="6,4" />
+  <!-- Dress bodice -->
+  <path d="M172,220 Q180,215 200,213 Q220,215 228,220 L232,270 Q216,280 200,282 Q184,280 168,270 Z" fill="#e0549e" stroke="#c03080" stroke-width="2" />
+  <!-- Bodice shine -->
+  <path d="M182,220 Q188,218 196,217" stroke="#ff99cc" stroke-width="2" stroke-linecap="round" fill="none" />
+  <!-- Dress sleeves -->
+  <ellipse cx="160" cy="240" rx="20" ry="13" fill="#ffb3d9" stroke="#d0508a" stroke-width="2" transform="rotate(-20,160,240)" />
+  <ellipse cx="240" cy="240" rx="20" ry="13" fill="#ffb3d9" stroke="#d0508a" stroke-width="2" transform="rotate(20,240,240)" />
+
+  <!-- Arms/Hands -->
+  <ellipse cx="148" cy="255" rx="10" ry="8" fill="#ffd8b0" stroke="#e0a070" stroke-width="1.5" />
+  <ellipse cx="252" cy="255" rx="10" ry="8" fill="#ffd8b0" stroke="#e0a070" stroke-width="1.5" />
+
+  <!-- Neck -->
+  <rect x="192" y="205" width="16" height="16" rx="6" fill="#ffd8b0" stroke="#e0a070" stroke-width="1.5" />
+
+  <!-- Head -->
+  <ellipse cx="200" cy="185" rx="44" ry="48" fill="url(#faceGrad)" stroke="#e0a878" stroke-width="2" filter="url(#shadow)" />
+
+  <!-- Hair (long, flowing) -->
+  <!-- Back hair -->
+  <ellipse cx="200" cy="175" rx="50" ry="55" fill="#7b3a0a" />
+  <!-- Hair sides flowing down -->
+  <path d="M155,175 Q138,200 142,245 Q150,260 158,255 Q152,220 160,195 Z" fill="#7b3a0a" />
+  <path d="M245,175 Q262,200 258,245 Q250,260 242,255 Q248,220 240,195 Z" fill="#7b3a0a" />
+  <!-- Hair highlight -->
+  <path d="M178,140 Q185,135 192,138" stroke="#c87040" stroke-width="3" stroke-linecap="round" fill="none" />
+  <!-- Face over hair -->
+  <ellipse cx="200" cy="185" rx="40" ry="44" fill="url(#faceGrad)" />
+
+  <!-- Hair front fringe -->
+  <path d="M160,165 Q170,148 185,155 Q195,148 200,152 Q205,148 215,155 Q230,148 240,165" fill="#7b3a0a" stroke="#5a2800" stroke-width="1" />
+
+  <!-- Eyes - cute big eyes -->
+  <!-- Left eye -->
+  <ellipse cx="184" cy="183" rx="11" ry="13" fill="white" />
+  <ellipse cx="184" cy="185" rx="8" ry="9" fill="#5a2d91" />
+  <ellipse cx="184" cy="185" rx="5" ry="6" fill="#3a1a6e" />
+  <circle cx="187" cy="182" r="3" fill="white" />
+  <circle cx="181" cy="186" r="1.5" fill="white" opacity="0.7" />
+  <!-- Left eyelashes -->
+  <line x1="175" y1="175" x2="178" y2="172" stroke="#5a2800" stroke-width="1.5" stroke-linecap="round" />
+  <line x1="182" y1="172" x2="182" y2="169" stroke="#5a2800" stroke-width="1.5" stroke-linecap="round" />
+  <line x1="189" y1="173" x2="191" y2="170" stroke="#5a2800" stroke-width="1.5" stroke-linecap="round" />
+  <!-- Left eyebrow -->
+  <path d="M174,170 Q182,165 192,168" stroke="#5a2800" stroke-width="2.5" stroke-linecap="round" fill="none" />
+
+  <!-- Right eye -->
+  <ellipse cx="216" cy="183" rx="11" ry="13" fill="white" />
+  <ellipse cx="216" cy="185" rx="8" ry="9" fill="#5a2d91" />
+  <ellipse cx="216" cy="185" rx="5" ry="6" fill="#3a1a6e" />
+  <circle cx="219" cy="182" r="3" fill="white" />
+  <circle cx="213" cy="186" r="1.5" fill="white" opacity="0.7" />
+  <!-- Right eyelashes -->
+  <line x1="209" y1="173" x2="207" y2="170" stroke="#5a2800" stroke-width="1.5" stroke-linecap="round" />
+  <line x1="216" y1="172" x2="216" y2="169" stroke="#5a2800" stroke-width="1.5" stroke-linecap="round" />
+  <line x1="223" y1="175" x2="225" y2="172" stroke="#5a2800" stroke-width="1.5" stroke-linecap="round" />
+  <!-- Right eyebrow -->
+  <path d="M208,168 Q218,165 226,170" stroke="#5a2800" stroke-width="2.5" stroke-linecap="round" fill="none" />
+
+  <!-- Nose - tiny cute -->
+  <path d="M197,197 Q200,201 203,197" stroke="#e09070" stroke-width="1.5" fill="none" stroke-linecap="round" />
+
+  <!-- Mouth - cute smile -->
+  <path d="M187,208 Q196,217 213,208" stroke="#e05080" stroke-width="2.5" fill="none" stroke-linecap="round" />
+  <!-- Lips -->
+  <path d="M190,208 Q200,212 210,208" fill="#ff7aaa" stroke="none" />
+
+  <!-- Blush cheeks -->
+  <ellipse cx="172" cy="200" rx="13" ry="9" fill="#ffb0c8" opacity="0.55" />
+  <ellipse cx="228" cy="200" rx="13" ry="9" fill="#ffb0c8" opacity="0.55" />
+
+  <!-- Crown -->
+  <path d="M162,152 L168,130 L180,148 L200,125 L220,148 L232,130 L238,152 Z" fill="#ffd700" stroke="#e0a000" stroke-width="2.5" filter="url(#glow)" />
+  <!-- Crown base band -->
+  <rect x="162" y="148" width="76" height="14" rx="5" fill="#ffc800" stroke="#e0a000" stroke-width="2" />
+  <!-- Crown gems -->
+  <circle cx="200" cy="128" r="7" fill="#e84d8a" stroke="#c02060" stroke-width="1.5" filter="url(#glow)" />
+  <circle cx="180" cy="148" r="5" fill="#4dc8ff" stroke="#0090e0" stroke-width="1.5" />
+  <circle cx="220" cy="148" r="5" fill="#4dc8ff" stroke="#0090e0" stroke-width="1.5" />
+  <circle cx="168" cy="150" r="4" fill="#aaff44" stroke="#60c000" stroke-width="1.5" />
+  <circle cx="232" cy="150" r="4" fill="#aaff44" stroke="#60c000" stroke-width="1.5" />
+  <!-- Crown sparkles -->
+  <text x="150" y="132" font-size="14" fill="#ffd700" filter="url(#glow)">✦</text>
+  <text x="235" y="128" font-size="12" fill="#ffd700" filter="url(#glow)">✦</text>
+  <text x="195" y="112" font-size="10" fill="#ffd700" filter="url(#glow)">✦</text>
+
+  <!-- Magic wand -->
+  <line x1="252" y1="255" x2="290" y2="205" stroke="#d4a800" stroke-width="3" stroke-linecap="round" />
+  <polygon points="290,195 297,208 283,208" fill="#ffd700" stroke="#e0a000" stroke-width="1.5" />
+  <!-- Wand sparkles -->
+  <circle cx="295" cy="190" r="4" fill="#ffd700" opacity="0.9" filter="url(#glow)" />
+  <circle cx="305" cy="182" r="3" fill="#ff88cc" opacity="0.8" filter="url(#glow)" />
+  <circle cx="285" cy="178" r="2.5" fill="#aaaaff" opacity="0.8" filter="url(#glow)" />
+  <text x="298" y="175" font-size="12" fill="#ffd700" filter="url(#glow)">✨</text>
+
+  <!-- Decorative stars around logo -->
+  <text x="55" y="100" font-size="18" fill="#ff88cc" opacity="0.8">★</text>
+  <text x="320" y="95" font-size="14" fill="#ffd700" opacity="0.8">★</text>
+  <text x="80" y="340" font-size="12" fill="#cc88ff" opacity="0.7">✦</text>
+  <text x="305" y="345" font-size="12" fill="#ff88cc" opacity="0.7">✦</text>
+  <text x="35" y="210" font-size="10" fill="#ffd700" opacity="0.6">✦</text>
+  <text x="352" y="215" font-size="10" fill="#ffd700" opacity="0.6">✦</text>
+
+  <!-- Floating hearts -->
+  <text x="100" y="130" font-size="16" fill="#ff5599" opacity="0.75">♥</text>
+  <text x="278" y="125" font-size="13" fill="#ff5599" opacity="0.65">♥</text>
+  <text x="66" y="160" font-size="10" fill="#ff88bb" opacity="0.6">♥</text>
+
+  <!-- Ground / grass line -->
+  <ellipse cx="200" cy="360" rx="130" ry="12" fill="#ffaad8" opacity="0.35" />
+
+  <!-- Outer decorative ring -->
+  <circle cx="200" cy="200" r="188" fill="none" stroke="#ff88cc" stroke-width="2" opacity="0.5" />
+  <circle cx="200" cy="200" r="182" fill="none" stroke="#ffd0ea" stroke-width="1" opacity="0.6" />
+</svg>
