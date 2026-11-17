@@ -140,18 +140,43 @@ function Overview({ data, rows, days, month, months, activeMonths, periodLabel, 
   const t = totals(rows, days)
   const daily = byDay(rows, days).map(d => ({ date: d.date, label: dayName(d.date), sales: d.sales, orders: d.orders, calls: d.calls, answered: d.answered, center: d.centerSales, color: MONTH_COLORS[months.indexOf(d.date.slice(0, 7)) % MONTH_COLORS.length] }))
   const focus = activeMonths.at(-1) ?? months.at(-1) ?? ''
-  const jump = [['ov-target', 'เป้า & คาดการณ์'], ['ov-period', 'ช่วงที่เลือก'], ['ov-week', 'เทียบ 7 วัน'], ['ov-mom', 'เดือนชนเดือน'], ['ov-month', 'รายเดือน'], ['ov-check', 'ตรวจออเดอร์'], ['ov-daily', 'รายวัน'], ['ov-chart', 'กราฟรายวัน']]
+  const jump = [['ov-target', 'เป้า & คาดการณ์'], ['ov-week', 'เทียบ 7 วัน'], ['ov-chart', 'กราฟรายวัน'], ['ov-daily', 'รายวัน'], ['ov-mom', 'เดือนชนเดือน'], ['ov-period', 'ช่วงที่เลือก'], ['ov-month', 'รายเดือน'], ['ov-check', 'ตรวจออเดอร์']]
   return <div className="space-y-5">
     <nav aria-label="ไปยังส่วนต่างๆ ของภาพรวม" className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto bg-white/90 px-1 py-2 backdrop-blur">
       {jump.map(([id, label]) => <a key={id} href={`#${id}`} onClick={e => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className="shrink-0 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-700 hover:border-blue-300 hover:text-blue-700">{label}</a>)}
     </nav>
- <div id="ov-target" className="scroll-mt-14"><TargetPanel rows={data.rows} days={data.days} month={focus} targets={data.targets ?? []} user={data.user} dbReady={data.dbReady} onSaved={onSaved} /></div>
-    <div id="ov-period" className="scroll-mt-14"><Comparison rows={data.rows} pdata={pdata} cur={cur} prev={prev} curName={curName} prevName={prevName} title={`ภาพรวม · ${periodLabel}`}
-      note="เลือกช่วงเวลาจากตัวกรองด้านบน ระบบจะเทียบกับช่วงก่อนหน้าที่ยาวเท่ากันให้อัตโนมัติ (ถ้าเลือกทั้งเดือน จะเทียบกับเดือนก่อน)" /></div>
+    <div id="ov-target" className="scroll-mt-14"><TargetPanel rows={data.rows} days={data.days} month={focus} targets={data.targets ?? []} user={data.user} dbReady={data.dbReady} onSaved={onSaved} /></div>
 
     <div id="ov-week" className="scroll-mt-14"><Week rows={data.rows} days={data.days} pdata={pdata} endAt={endAt} /></div>
 
+    <section id="ov-chart" className="glass-card p-5 space-y-3 scroll-mt-14">
+      <h2 className="font-semibold">ยอดขายแต่ละวัน</h2>
+      <Explain>แท่งหนึ่งแท่ง = ยอดขาย 1 วัน สีบอกเดือน เส้นประ = ค่าเฉลี่ยต่อวัน แท่งที่สูงกว่าเส้นคือวันที่ขายได้ดีกว่าปกติ ชี้หรือแตะที่แท่งเพื่อดูรายละเอียด (วันอาทิตย์และวันหยุดไม่มีรายงาน)</Explain>
+      <div className="h-72" role="img" aria-label="กราฟแท่งยอดขายรายวัน">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={daily} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="#EEF2F8" />
+            <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6B7280' }} interval="preserveStartEnd" minTickGap={24} tickLine={false} />
+            <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => v >= 1000 ? `${Math.round(v / 1000)}k` : v} width={40} tickLine={false} axisLine={false} />
+            <Tooltip cursor={{ fill: '#EFF6FF' }} content={({ active, payload }) => {
+              if (!active || !payload?.length) return null
+              const d = payload[0].payload as typeof daily[number]
+              return <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-lg"><div className="font-semibold text-gray-900">{d.label}</div><div>ยอดขาย {baht(d.sales)} บาท</div><div className="text-gray-500">{d.orders} ออเดอร์ · โทร {num(d.calls)} · รับ {num(d.answered)}</div>{d.center > 0 && <div className="text-gray-500">ในนี้มาจากศูนย์ {baht(d.center)} บาท</div>}</div>
+            }} />
+            {t.perDay !== null && <ReferenceLine y={t.perDay} stroke="#94A3B8" strokeDasharray="4 4" label={{ value: `เฉลี่ย ${baht(t.perDay)}`, position: 'insideTopRight', fontSize: 11, fill: '#64748B' }} />}
+            <Bar dataKey="sales" radius={[3, 3, 0, 0]}>{daily.map(d => <Cell key={d.date} fill={d.color} />)}</Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      {activeMonths.length > 1 && <div className="flex flex-wrap gap-4 text-xs text-gray-500">{months.filter(m => activeMonths.includes(m)).map(m => [m, months.indexOf(m)] as const).map(([m, i]) => <span key={m} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: MONTH_COLORS[i % MONTH_COLORS.length] }} />{monthName(m, true)}</span>)}</div>}
+    </section>
+
+    <div id="ov-daily" className="scroll-mt-14"><Daily rows={rows} days={days} periodLabel={periodLabel} onEdit={onEdit} /></div>
+
     <div id="ov-mom" className="scroll-mt-14"><MonthVsMonth data={data} months={months} pdata={pdata} focus={focus} /></div>
+
+    <div id="ov-period" className="scroll-mt-14"><Comparison rows={data.rows} pdata={pdata} cur={cur} prev={prev} curName={curName} prevName={prevName} title={`ภาพรวม · ${periodLabel}`}
+      note="เลือกช่วงเวลาจากตัวกรองด้านบน ระบบจะเทียบกับช่วงก่อนหน้าที่ยาวเท่ากันให้อัตโนมัติ (ถ้าเลือกทั้งเดือน จะเทียบกับเดือนก่อน)" /></div>
 
     {shown.length > 0 && <section id="ov-month" className="glass-card p-5 space-y-3 scroll-mt-14">
       <h2 className="font-semibold">เทียบรายเดือน</h2>
@@ -188,30 +213,6 @@ function Overview({ data, rows, days, month, months, activeMonths, periodLabel, 
     </section>}
 
     <div id="ov-check" className="scroll-mt-14"><IntegrityCheck rows={rows} days={days} pdata={pdata} /></div>
-
-    <div id="ov-daily" className="scroll-mt-14"><Daily rows={rows} days={days} periodLabel={periodLabel} onEdit={onEdit} /></div>
-
-    <section id="ov-chart" className="glass-card p-5 space-y-3 scroll-mt-14">
-      <h2 className="font-semibold">ยอดขายแต่ละวัน</h2>
-      <Explain>แท่งหนึ่งแท่ง = ยอดขาย 1 วัน สีบอกเดือน เส้นประ = ค่าเฉลี่ยต่อวัน แท่งที่สูงกว่าเส้นคือวันที่ขายได้ดีกว่าปกติ ชี้หรือแตะที่แท่งเพื่อดูรายละเอียด (วันอาทิตย์และวันหยุดไม่มีรายงาน)</Explain>
-      <div className="h-72" role="img" aria-label="กราฟแท่งยอดขายรายวัน">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={daily} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
-            <CartesianGrid vertical={false} stroke="#EEF2F8" />
-            <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#6B7280' }} interval="preserveStartEnd" minTickGap={24} tickLine={false} />
-            <YAxis tick={{ fontSize: 11, fill: '#6B7280' }} tickFormatter={v => v >= 1000 ? `${Math.round(v / 1000)}k` : v} width={40} tickLine={false} axisLine={false} />
-            <Tooltip cursor={{ fill: '#EFF6FF' }} content={({ active, payload }) => {
-              if (!active || !payload?.length) return null
-              const d = payload[0].payload as typeof daily[number]
-              return <div className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs shadow-lg"><div className="font-semibold text-gray-900">{d.label}</div><div>ยอดขาย {baht(d.sales)} บาท</div><div className="text-gray-500">{d.orders} ออเดอร์ · โทร {num(d.calls)} · รับ {num(d.answered)}</div>{d.center > 0 && <div className="text-gray-500">ในนี้มาจากศูนย์ {baht(d.center)} บาท</div>}</div>
-            }} />
-            {t.perDay !== null && <ReferenceLine y={t.perDay} stroke="#94A3B8" strokeDasharray="4 4" label={{ value: `เฉลี่ย ${baht(t.perDay)}`, position: 'insideTopRight', fontSize: 11, fill: '#64748B' }} />}
-            <Bar dataKey="sales" radius={[3, 3, 0, 0]}>{daily.map(d => <Cell key={d.date} fill={d.color} />)}</Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-      {activeMonths.length > 1 && <div className="flex flex-wrap gap-4 text-xs text-gray-500">{months.filter(m => activeMonths.includes(m)).map(m => [m, months.indexOf(m)] as const).map(([m, i]) => <span key={m} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: MONTH_COLORS[i % MONTH_COLORS.length] }} />{monthName(m, true)}</span>)}</div>}
-    </section>
 
     <section className="glass-card p-5">
       <h2 className="font-semibold">คำอธิบายศัพท์</h2>
