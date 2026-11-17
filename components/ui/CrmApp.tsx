@@ -133,6 +133,25 @@ export function CrmApp() {
   </div>
 }
 
+/** กลุ่มความสำคัญของหน้าภาพรวม */
+const TIERS = [
+  { title: 'ดูทุกเช้า', en: 'Daily Must-see', desc: 'เดือนนี้ไปตามเป้าไหม และสัปดาห์นี้ดีขึ้นหรือแย่ลง', bar: 'bg-blue-600', chip: 'border-blue-200', dot: 'bg-blue-600', text: 'text-blue-800' },
+  { title: 'เจาะหาสาเหตุ', en: 'Drill-down', desc: 'ยอดวันไหนผิดปกติ ใครทำได้เท่าไร', bar: 'bg-sky-500', chip: 'border-sky-200', dot: 'bg-sky-500', text: 'text-sky-800' },
+  { title: 'วิเคราะห์ & ประชุม', en: 'Review', desc: 'เทียบเดือน เทียบช่วงเวลา สรุปรายเดือน', bar: 'bg-violet-500', chip: 'border-violet-200', dot: 'bg-violet-500', text: 'text-violet-800' },
+  { title: 'ตรวจข้อมูล', en: 'Data Check', desc: 'ความถูกต้องของออเดอร์ ไม่ต้องดูทุกวัน', bar: 'bg-gray-400', chip: 'border-gray-200', dot: 'bg-gray-400', text: 'text-gray-700' },
+]
+function TierHeader({ tier }: { tier: number }) {
+  const t = TIERS[tier]
+  return <div className="flex items-center gap-3 pt-3">
+    <span className={`h-8 w-1.5 rounded-full ${t.bar}`} aria-hidden />
+    <div><div className={`text-sm font-bold ${t.text}`}>{t.title} <span className="font-medium text-gray-400">· {t.en}</span></div><div className="text-xs text-gray-500">{t.desc}</div></div>
+  </div>
+}
+/** เลขลำดับมุมซ้ายบนของแต่ละส่วน (อ่านจาก data-no) */
+const RANKED = 'relative before:absolute before:-left-2 before:-top-2 before:z-[1] before:grid before:h-6 before:w-6 before:place-items-center before:rounded-full before:bg-gray-900 before:text-[11px] before:font-bold before:text-white before:content-[attr(data-no)] before:shadow'
+/** ตกแต่งตารางทั้งหน้า: หัวตารางมีพื้น แถวสลับสี ชี้แล้วไฮไลต์ ตัวเลขชิดขวาอ่านง่าย */
+const TABLE_STYLE = '[&_table]:border-separate [&_table]:border-spacing-0 [&_thead_th]:bg-slate-50 [&_thead_th]:text-slate-600 [&_thead_th]:border-b [&_thead_th]:border-slate-200 [&_thead_th:first-child]:rounded-l-lg [&_thead_th:last-child]:rounded-r-lg [&_tbody_tr:nth-child(even)>td]:bg-slate-50/60 [&_tbody_tr:hover>td]:bg-blue-50/60 [&_tbody_td]:transition-colors'
+
 function Overview({ data, rows, days, month, months, activeMonths, periodLabel, cur, prev, curName, prevName, endAt, pdata, onEdit, onSaved }: { data: Data; rows: AgentDay[]; days: string[]; month: string; months: string[]; activeMonths: string[]; periodLabel: string; cur: Period; prev: Period; curName: string; prevName: string; endAt: string; pdata: ProductData; onEdit: () => void; onSaved: () => void }) {
   const monthly = byMonth(data.rows, data.days)
   const shown = month === 'all' ? monthly : monthly.filter(m => activeMonths.includes(m.month))
@@ -140,16 +159,20 @@ function Overview({ data, rows, days, month, months, activeMonths, periodLabel, 
   const t = totals(rows, days)
   const daily = byDay(rows, days).map(d => ({ date: d.date, label: dayName(d.date), sales: d.sales, orders: d.orders, calls: d.calls, answered: d.answered, center: d.centerSales, color: MONTH_COLORS[months.indexOf(d.date.slice(0, 7)) % MONTH_COLORS.length] }))
   const focus = activeMonths.at(-1) ?? months.at(-1) ?? ''
-  const jump = [['ov-target', 'เป้า & คาดการณ์'], ['ov-week', 'เทียบ 7 วัน'], ['ov-chart', 'กราฟรายวัน'], ['ov-daily', 'รายวัน'], ['ov-mom', 'เดือนชนเดือน'], ['ov-period', 'ช่วงที่เลือก'], ['ov-month', 'รายเดือน'], ['ov-check', 'ตรวจออเดอร์']]
-  return <div className="space-y-5">
+  // ลำดับความสำคัญ: 4 กลุ่ม (tier) ตามความถี่ที่ควรดู
+  const jump: [string, string, number][] = [['ov-target', 'เป้า & คาดการณ์', 0], ['ov-week', 'เทียบ 7 วัน', 0], ['ov-chart', 'กราฟรายวัน', 1], ['ov-daily', 'รายวัน', 1], ['ov-mom', 'เดือนชนเดือน', 2], ['ov-period', 'ช่วงที่เลือก', 2], ['ov-month', 'รายเดือน', 2], ['ov-check', 'ตรวจออเดอร์', 3]]
+  const no = (id: string) => jump.findIndex(j => j[0] === id) + 1
+  return <div className={`space-y-5 ${TABLE_STYLE}`}>
     <nav aria-label="ไปยังส่วนต่างๆ ของภาพรวม" className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto bg-white/90 px-1 py-2 backdrop-blur">
-      {jump.map(([id, label]) => <a key={id} href={`#${id}`} onClick={e => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className="shrink-0 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-700 hover:border-blue-300 hover:text-blue-700">{label}</a>)}
+      {jump.map(([id, label, tier], i) => <a key={id} href={`#${id}`} onClick={e => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border bg-white px-2.5 py-1.5 text-xs text-gray-700 hover:shadow-sm ${TIERS[tier].chip}`}><span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold text-white ${TIERS[tier].dot}`}>{i + 1}</span>{label}</a>)}
     </nav>
-    <div id="ov-target" className="scroll-mt-14"><TargetPanel rows={data.rows} days={data.days} month={focus} targets={data.targets ?? []} user={data.user} dbReady={data.dbReady} onSaved={onSaved} /></div>
+    <TierHeader tier={0} />
+    <div id="ov-target" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-target')}><TargetPanel rows={data.rows} days={data.days} month={focus} targets={data.targets ?? []} user={data.user} dbReady={data.dbReady} onSaved={onSaved} /></div>
 
-    <div id="ov-week" className="scroll-mt-14"><Week rows={data.rows} days={data.days} pdata={pdata} endAt={endAt} /></div>
+    <div id="ov-week" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-week')}><Week rows={data.rows} days={data.days} pdata={pdata} endAt={endAt} /></div>
 
-    <section id="ov-chart" className="glass-card p-5 space-y-3 scroll-mt-14">
+    <TierHeader tier={1} />
+    <section id="ov-chart" className={`glass-card p-5 space-y-3 scroll-mt-14 ${RANKED}`} data-no={no('ov-chart')}>
       <h2 className="font-semibold">ยอดขายแต่ละวัน</h2>
       <Explain>แท่งหนึ่งแท่ง = ยอดขาย 1 วัน สีบอกเดือน เส้นประ = ค่าเฉลี่ยต่อวัน แท่งที่สูงกว่าเส้นคือวันที่ขายได้ดีกว่าปกติ ชี้หรือแตะที่แท่งเพื่อดูรายละเอียด (วันอาทิตย์และวันหยุดไม่มีรายงาน)</Explain>
       <div className="h-72" role="img" aria-label="กราฟแท่งยอดขายรายวัน">
@@ -171,14 +194,15 @@ function Overview({ data, rows, days, month, months, activeMonths, periodLabel, 
       {activeMonths.length > 1 && <div className="flex flex-wrap gap-4 text-xs text-gray-500">{months.filter(m => activeMonths.includes(m)).map(m => [m, months.indexOf(m)] as const).map(([m, i]) => <span key={m} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: MONTH_COLORS[i % MONTH_COLORS.length] }} />{monthName(m, true)}</span>)}</div>}
     </section>
 
-    <div id="ov-daily" className="scroll-mt-14"><Daily rows={rows} days={days} periodLabel={periodLabel} onEdit={onEdit} /></div>
+    <div id="ov-daily" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-daily')}><Daily rows={rows} days={days} periodLabel={periodLabel} onEdit={onEdit} /></div>
 
-    <div id="ov-mom" className="scroll-mt-14"><MonthVsMonth data={data} months={months} pdata={pdata} focus={focus} /></div>
+    <TierHeader tier={2} />
+    <div id="ov-mom" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-mom')}><MonthVsMonth data={data} months={months} pdata={pdata} focus={focus} /></div>
 
-    <div id="ov-period" className="scroll-mt-14"><Comparison rows={data.rows} pdata={pdata} cur={cur} prev={prev} curName={curName} prevName={prevName} title={`ภาพรวม · ${periodLabel}`}
+    <div id="ov-period" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-period')}><Comparison rows={data.rows} pdata={pdata} cur={cur} prev={prev} curName={curName} prevName={prevName} title={`ภาพรวม · ${periodLabel}`}
       note="เลือกช่วงเวลาจากตัวกรองด้านบน ระบบจะเทียบกับช่วงก่อนหน้าที่ยาวเท่ากันให้อัตโนมัติ (ถ้าเลือกทั้งเดือน จะเทียบกับเดือนก่อน)" /></div>
 
-    {shown.length > 0 && <section id="ov-month" className="glass-card p-5 space-y-3 scroll-mt-14">
+    {shown.length > 0 && <section id="ov-month" className={`glass-card p-5 space-y-3 scroll-mt-14 ${RANKED}`} data-no={no('ov-month')}>
       <h2 className="font-semibold">เทียบรายเดือน</h2>
       <Explain>{month === 'custom' && 'ตารางนี้แสดงยอดทั้งเดือน ไม่ใช่เฉพาะวันที่เลือก · '}เดือนที่ข้อมูลยังไม่ครบเดือนจะมียอดรวมน้อยกว่า ให้ดูคอลัมน์ “เฉลี่ยต่อวัน” เพื่อเทียบกันอย่างยุติธรรม · คอลัมน์สุดท้ายเทียบกับยอดในรูปรายงานสรุปของเดือนนั้น</Explain>
       <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
@@ -212,7 +236,8 @@ function Overview({ data, rows, days, month, months, activeMonths, periodLabel, 
       </details>}
     </section>}
 
-    <div id="ov-check" className="scroll-mt-14"><IntegrityCheck rows={rows} days={days} pdata={pdata} /></div>
+    <TierHeader tier={3} />
+    <div id="ov-check" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-check')}><IntegrityCheck rows={rows} days={days} pdata={pdata} /></div>
 
     <section className="glass-card p-5">
       <h2 className="font-semibold">คำอธิบายศัพท์</h2>
