@@ -286,16 +286,16 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
   </div>
 }
 
-export function Week({ rows, days, pdata, endAt }: { rows: AgentDay[]; days: string[]; pdata?: ProductData; endAt?: string }) {
+export function Week({ rows, days, pdata, endAt, extra }: { rows: AgentDay[]; days: string[]; pdata?: ProductData; endAt?: string; extra?: ReactNode }) {
   const last = days.at(-1) ?? ''
   const [end, setEnd] = useState(endAt || last)
   useEffect(() => { setEnd(endAt || last) }, [endAt, last])
   const { cur, prev } = useMemo(() => periods(end || last, days), [end, last, days])
   return <Comparison rows={rows} pdata={pdata} cur={cur} prev={prev} curName="7 วันล่าสุด" prevName="7 วันก่อนหน้า" title={`เทียบ 7 วัน (ถึง ${dayName(end || last)}) กับ 7 วันก่อนหน้า`} sameWeekday
     note="นับตามวันปฏิทิน 7 วันติดกัน (รวมวันอาทิตย์ที่ไม่มีรายงาน) เพื่อให้เทียบกันได้ยุติธรรม"
-    controls={<label className="flex flex-col gap-1 text-xs text-gray-500">ดูถึงวันที่
+    controls={<div className="flex flex-wrap items-end gap-2">{extra}<label className="flex flex-col gap-1 text-xs text-gray-500">ดูถึงวันที่
       <select value={end || last} onChange={e => setEnd(e.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900">
         {[...days].reverse().map(d => <option key={d} value={d}>{dayName(d)}{d === last ? ' (ล่าสุด)' : ''}</option>)}
       </select>
-    </label>} />
+    </label></div>} />
 }
