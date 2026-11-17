@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine, Cell } from 'recharts'
-import { Headphones, Users, CalendarDays, ClipboardPen, Info, ChevronDown, ChevronRight, ArrowLeftRight, Download } from 'lucide-react'
+import { Headphones, Users, ClipboardPen, Info, ChevronDown, ChevronRight, Download } from 'lucide-react'
 import { OFFICIAL_MONTH_TOTALS } from '@/lib/crm/baseline'
 import { CENTER, CENTER_LABEL, agentLabel, byAgent, byDay, byMonth, formatTalkTime, parseTalkTime, totals, InputError, type AgentDay } from '@/lib/crm/model'
 import { Week, Comparison } from './CrmWeek'
@@ -10,7 +10,9 @@ import type { MonthTarget } from '@/lib/crm/target'
 import { makePeriod, previousPeriod, productData, type Period, type ProductData, type ProductRow } from '@/lib/crm/compare'
 
 interface Data { rows: AgentDay[]; days: string[]; dbReady: boolean; products?: ProductRow[]; productDates?: string[]; targets?: MonthTarget[]; user: { name: string; email?: string } | null }
-type Tab = 'overview' | 'agents' | 'daily' | 'week' | 'entry'
+type Tab = 'overview' | 'agents' | 'entry'
+// ลิงก์เก่า #daily / #week → เปิดภาพรวมแล้วเลื่อนไปส่วนนั้น (แท็บเดิมย้ายมารวมในภาพรวมแล้ว)
+const OLD_TABS: Record<string, string> = { daily: 'ov-daily', week: 'ov-week' }
 
 const MONTHS = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 const MONTHS_FULL = ['', 'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']
@@ -42,6 +44,7 @@ export function CrmApp() {
   const [tab, setTab] = useState<Tab>('overview')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [jump, setJump] = useState('')
   useEffect(() => {
     const controller = new AbortController()
     setError('')
@@ -51,10 +54,11 @@ export function CrmApp() {
     return () => controller.abort()
   }, [version])
   useEffect(() => {
-    const read = () => { const h = window.location.hash.slice(1); if (['overview', 'agents', 'daily', 'week', 'entry'].includes(h)) setTab(h as Tab) }
+    const read = () => { const h = window.location.hash.slice(1); if (['overview', 'agents', 'entry'].includes(h)) setTab(h as Tab); else if (OLD_TABS[h]) { setTab('overview'); setJump(OLD_TABS[h]); history.replaceState(null, '', '#overview') } }
     read(); window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)
   }, [])
+  useEffect(() => { if (!jump || !data) return; const id = setTimeout(() => { document.getElementById(jump)?.scrollIntoView({ block: 'start' }); setJump('') }, 300); return () => clearTimeout(id) }, [jump, data])
   const go = (t: Tab) => { setTab(t); history.replaceState(null, '', '#' + t) }
 
   const months = useMemo(() => data ? [...new Set(data.days.map(d => d.slice(0, 7)))].sort() : [], [data])
@@ -93,10 +97,10 @@ export function CrmApp() {
     <div className="p-4 sm:p-6 max-w-[1400px] mx-auto space-y-5">
       <div className="flex flex-wrap gap-2 items-center justify-between">
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="ส่วนของหน้า CRM">
-          {([['overview', Headphones, 'ภาพรวม'], ['agents', Users, 'พนักงานขาย'], ['daily', CalendarDays, 'รายวัน'], ['week', ArrowLeftRight, 'เทียบ 7 วัน'], ['entry', ClipboardPen, 'บันทึกรายงาน']] as const).map(([v, Icon, label]) =>
+          {([['overview', Headphones, 'ภาพรวม'], ['agents', Users, 'พนักงานขาย'], ['entry', ClipboardPen, 'บันทึกรายงาน']] as const).map(([v, Icon, label]) =>
             <button key={v} role="tab" aria-selected={tab === v} onClick={() => go(v)} className={`rounded-lg px-4 py-2.5 text-sm flex items-center gap-2 border ${tab === v ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-gray-700 border-gray-200 hover:border-blue-300'}`}><Icon size={16} aria-hidden />{label}</button>)}
         </div>
-        {tab !== 'entry' && tab !== 'week' && data && <div className="flex flex-wrap items-end gap-2 text-xs text-gray-500">
+        {tab !== 'entry' && data && <div className="flex flex-wrap items-end gap-2 text-xs text-gray-500">
           <label className="flex flex-col gap-1">ช่วงเวลา
             <select value={preset} onChange={e => choose(e.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900">
               <option value="all">ทุกวัน</option>
@@ -115,17 +119,15 @@ export function CrmApp() {
           {month !== 'all' && <button type="button" onClick={() => choose('all')} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600 hover:border-blue-300">ล้างตัวกรอง</button>}
         </div>}
       </div>
-      {tab !== 'entry' && tab !== 'week' && data && month !== 'all' && <p className="-mt-2 text-xs text-gray-500">กำลังดู: <b className="text-gray-800">{periodLabel}</b> · มีรายงาน {days.length} วัน</p>}
+      {tab !== 'entry' && data && month !== 'all' && <p className="-mt-2 text-xs text-gray-500">กำลังดู: <b className="text-gray-800">{periodLabel}</b> · มีรายงาน {days.length} วัน</p>}
 
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
       {!data && !error && <p role="status" className="text-sm text-gray-500">กำลังโหลดข้อมูล…</p>}
       {data && !data.dbReady && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">ตอนนี้แสดงเฉพาะข้อมูลจากรูปรายงาน · ระบบบันทึกรายงานใหม่ยังไม่พร้อม เพราะยังไม่ได้สร้างตารางในฐานข้อมูล (ผู้ดูแลรันไฟล์ db/crm-telesales.sql ครั้งเดียว)</div>}
 
-      {data && tab !== 'entry' && tab !== 'week' && !days.length && <div className="glass-card p-6 text-sm text-gray-500">ไม่มีรายงานในช่วงวันที่เลือก ลองเลือกช่วงอื่น หรือกด “ล้างตัวกรอง”</div>}
+      {data && tab !== 'entry' && !days.length && <div className="glass-card p-6 text-sm text-gray-500">ไม่มีรายงานในช่วงวันที่เลือก ลองเลือกช่วงอื่น หรือกด “ล้างตัวกรอง”</div>}
       {data && days.length > 0 && tab === 'overview' && <Overview data={data} rows={rows} days={days} month={month} endAt={to || last} pdata={pdata} onEdit={() => go('entry')} onSaved={() => setVersion(v => v + 1)} cur={curP} prev={prevP} curName={curName} prevName={prevName} months={months} activeMonths={activeMonths} periodLabel={periodLabel} />}
       {data && days.length > 0 && tab === 'agents' && <Agents rows={rows} periodLabel={periodLabel} />}
-      {data && days.length > 0 && tab === 'daily' && <Daily rows={rows} days={days} periodLabel={periodLabel} onEdit={() => go('entry')} />}
-      {data && tab === 'week' && <Week rows={data.rows} days={data.days} pdata={pdata} />}
       {data && tab === 'entry' && <Entry data={data} onSaved={() => setVersion(v => v + 1)} />}
     </div>
   </div>
