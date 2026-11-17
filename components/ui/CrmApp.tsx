@@ -227,14 +227,42 @@ function TrendPanel({ data, rows, days, month, months, activeMonths, periodLabel
   </>
 }
 
+/** วันต่อวัน: วันที่เลือก (ค่าเริ่มต้น = วันล่าสุดที่มีรายงาน) เทียบกับวันทำงานก่อนหน้า หรือวันเดียวกันของสัปดาห์ก่อน */
+function DayVsDay({ data, pdata, endAt, extra }: { data: Data; pdata: ProductData; endAt: string; extra?: React.ReactNode }) {
+  const days = data.days, last = days.at(-1) ?? ''
+  const pickDay = (d: string) => days.filter(x => x <= d).at(-1) ?? last
+  const [day, setDay] = useState(pickDay(endAt || last))
+  useEffect(() => { setDay(pickDay(endAt || last)) }, [endAt, last]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [vs, setVs] = useState<'prev' | 'lastweek'>('prev')
+  const other = vs === 'prev' ? days.filter(d => d < day).at(-1) ?? '' : addDays(day, -7)
+  const cur = useMemo(() => makePeriod(day, day, days), [day, days])
+  const prev = useMemo(() => makePeriod(other, other, days), [other, days])
+  const gap = vs === 'prev' && other ? Math.round((Date.parse(day) - Date.parse(other)) / 86400000) : 1
+  const curName = day === last ? 'วันล่าสุด' : 'วันที่เลือก'
+  const prevName = vs === 'lastweek' ? 'วันเดียวกันสัปดาห์ก่อน' : gap === 1 ? 'เมื่อวาน (วันก่อนหน้า)' : 'วันทำงานก่อนหน้า'
+  const sel = 'rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900'
+  return <Comparison rows={data.rows} pdata={pdata} cur={cur} prev={prev} curName={curName} prevName={prevName} title={`วันต่อวัน · ${dayName(day)} เทียบ ${other ? dayName(other) : '—'}`}
+    note={vs === 'prev' ? `เทียบกับวันที่มีรายงานก่อนหน้า${gap > 1 ? ` (ห่าง ${gap} วัน เพราะวันอาทิตย์/วันหยุดไม่มีรายงาน)` : ''} · ยอดรายวันขึ้นลงได้มาก ควรดู “7 วัน” ประกอบ` : 'เทียบกับวันเดียวกันของสัปดาห์ก่อน (เช่น จันทร์กับจันทร์) ตัดผลของวันในสัปดาห์ออก'}
+    controls={<div className="flex flex-wrap items-end gap-2 text-xs text-gray-500">
+      {extra}
+      <label className="flex flex-col gap-1">วันที่ดู
+        <select value={day} onChange={e => setDay(e.target.value)} className={sel}>{[...days].reverse().map(d => <option key={d} value={d}>{dayName(d)}{d === last ? ' (ล่าสุด)' : ''}</option>)}</select>
+      </label>
+      <label className="flex flex-col gap-1">เทียบกับ
+        <select value={vs} onChange={e => setVs(e.target.value as 'prev' | 'lastweek')} className={sel}><option value="prev">วันก่อนหน้า (เมื่อวาน)</option><option value="lastweek">วันเดียวกันสัปดาห์ก่อน</option></select>
+      </label>
+    </div>} />
+}
+
 /** ② เปรียบเทียบผลงาน: เลือกเทียบแบบ 7 วัน / เดือนชนเดือน / ช่วงที่เลือกเอง ในส่วนเดียว */
-type CompareMode = 'week' | 'month' | 'period'
+type CompareMode = 'day' | 'week' | 'month' | 'period'
 function ComparePanel({ data, months, pdata, focus, endAt, cur, prev, curName, prevName, periodLabel, filtered }: { data: Data; months: string[]; pdata: ProductData; focus: string; endAt: string; cur: Period; prev: Period; curName: string; prevName: string; periodLabel: string; filtered: boolean }) {
-  const [mode, setMode] = useState<CompareMode>('week')
+  const [mode, setMode] = useState<CompareMode>('day')
   useEffect(() => { if (filtered) setMode('period') }, [filtered, cur.from, cur.to])
   const picker = <label className="flex flex-col gap-1 text-xs text-gray-500">เทียบแบบ
-    <span role="radiogroup" aria-label="เทียบแบบ" className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-sm">{([['week', '7 วัน'], ['month', 'เดือนชนเดือน'], ['period', 'ช่วงที่เลือกเอง']] as const).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className={`rounded-md px-3 py-1.5 ${mode === v ? 'bg-blue-700 text-white' : 'text-gray-600 hover:text-blue-700'}`}>{l}</button>)}</span>
+    <span role="radiogroup" aria-label="เทียบแบบ" className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-sm">{([['day', 'วันต่อวัน'], ['week', '7 วัน'], ['month', 'เดือนชนเดือน'], ['period', 'ช่วงที่เลือกเอง']] as const).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className={`rounded-md px-3 py-1.5 ${mode === v ? 'bg-blue-700 text-white' : 'text-gray-600 hover:text-blue-700'}`}>{l}</button>)}</span>
   </label>
+  if (mode === 'day') return <DayVsDay data={data} pdata={pdata} endAt={endAt} extra={picker} />
   if (mode === 'week') return <Week rows={data.rows} days={data.days} pdata={pdata} endAt={endAt} extra={picker} />
   if (mode === 'month') return <MonthVsMonth data={data} months={months} pdata={pdata} focus={focus} extra={picker} />
   return <Comparison rows={data.rows} pdata={pdata} cur={cur} prev={prev} curName={curName} prevName={prevName} title={`ช่วงที่เลือก · ${periodLabel}`} controls={picker}
@@ -243,7 +271,7 @@ function ComparePanel({ data, months, pdata, focus, endAt, cur, prev, curName, p
 
 /** กลุ่มความสำคัญของหน้าภาพรวม */
 const TIERS = [
-  { title: 'ดูทุกเช้า', en: 'Daily Must-see', desc: 'เดือนนี้ไปตามเป้าไหม และผลงานดีขึ้นหรือแย่ลง (เลือกเทียบ 7 วัน / เดือนชนเดือน / ช่วงที่เลือกเองได้)', bar: 'bg-blue-600', chip: 'border-blue-200', dot: 'bg-blue-600', text: 'text-blue-800' },
+  { title: 'ดูทุกเช้า', en: 'Daily Must-see', desc: 'เดือนนี้ไปตามเป้าไหม และผลงานดีขึ้นหรือแย่ลง (เลือกเทียบวันต่อวัน / 7 วัน / เดือนชนเดือน / ช่วงที่เลือกเองได้)', bar: 'bg-blue-600', chip: 'border-blue-200', dot: 'bg-blue-600', text: 'text-blue-800' },
   { title: 'เจาะหาสาเหตุ', en: 'Drill-down', desc: 'ดูยอดรายวัน รายสัปดาห์ หรือรายเดือน หาว่าช่วงไหนผิดปกติ', bar: 'bg-sky-500', chip: 'border-sky-200', dot: 'bg-sky-500', text: 'text-sky-800' },
   { title: 'วิเคราะห์ & ประชุม', en: 'Review', desc: 'เทียบเดือน เทียบช่วงเวลา สรุปรายเดือน', bar: 'bg-violet-500', chip: 'border-violet-200', dot: 'bg-violet-500', text: 'text-violet-800' },
   { title: 'ตรวจข้อมูล', en: 'Data Check', desc: 'ความถูกต้องของออเดอร์ ไม่ต้องดูทุกวัน', bar: 'bg-gray-400', chip: 'border-gray-200', dot: 'bg-gray-400', text: 'text-gray-700' },
