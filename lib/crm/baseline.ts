@@ -186,4 +186,5 @@ export const BASELINE_PRODUCTS: { month: string; product: string; family: string
   {"month": "2026-11", "product": "ฟูเซียน โคคิวเท็น ซิกเนเจอร์ 10X 30 เม็ด P2", "family": "โคคิวเท็น ซิกเนเจอร์", "sales": 10800},
 ]
 /** ยอดในรูปรายงานสรุปรายเดือน (Dedicated) ใช้ตรวจว่ารายวันรวมกันตรงไหม */
-export const OFFICIAL_MONTH_TOTALS: { month: string; range: string; sales: number; units: number }[] = [{"month": "2026-09", "range": "3–30 ก.ย. 2569", "sales": 188490, "units": 143}, {"month": "2026-10", "range": "1–31 ต.ค. 2569", "sales": 202200, "units": 146}, {"month": "2026-11", "range": "2–14 พ.ย. 2569", "sales": 130940, "units": 100}]
+/** ยอดจากรูปรายงานสรุปของบริษัท · from/to = ช่วงวันที่ที่รายงานสรุปนั้นครอบคลุม (เทียบกับยอดรายวันเฉพาะช่วงนี้) */
+export const OFFICIAL_MONTH_TOTALS: { month: string; range: string; from: string; to: string; sales: number; units: number }[] = [{"month": "2026-09", "range": "3–30 ก.ย. 2569", "sales": 188490, "units": 143, "from": "2026-09-03", "to": "2026-09-30"}, {"month": "2026-10", "range": "1–31 ต.ค. 2569", "sales": 202200, "units": 146, "from": "2026-10-01", "to": "2026-10-31"}, {"month": "2026-11", "range": "2–14 พ.ย. 2569", "sales": 130940, "units": 100, "from": "2026-11-02", "to": "2026-11-14"}]

@@ -196,12 +196,12 @@ function TrendPanel({ data, rows, days, month, months, activeMonths, periodLabel
       <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
         <thead><tr className="text-left text-xs text-gray-500 border-b">{['เดือน', 'วันที่มีรายงาน', 'ยอดขาย', 'เฉลี่ยต่อวัน', 'ออเดอร์', 'โทรออก', 'รับสาย', 'ปิดการขาย', 'เฉลี่ย/ออเดอร์', 'ยอดในรายงานสรุป'].map((h, i) => <th key={h} className={`py-2 px-2 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
         <tbody>{shown.map(m => {
-          const off = OFFICIAL_MONTH_TOTALS.find(o => o.month === m.month), diff = off ? off.sales - m.sales : null
+          const off = OFFICIAL_MONTH_TOTALS.find(o => o.month === m.month), inRange = off ? data.rows.filter(r => r.date >= off.from && r.date <= off.to).reduce((x, r) => x + r.sales, 0) : 0, diff = off ? off.sales - inRange : null, partial = !!off && data.days.some(d => d.startsWith(m.month) && d > off.to)
           return <tr key={m.month} className="border-b border-gray-100">
             <td className="py-2.5 px-2 font-medium">{monthName(m.month, true)}</td><td className="px-2 text-right">{m.days}</td><td className="px-2 text-right">{baht(m.sales)}</td>
             <td className={`px-2 text-right ${month === 'all' && best?.month === m.month ? 'text-green-700 font-semibold' : ''}`}>{baht(m.perDay)}</td>
             <td className="px-2 text-right">{num(m.orders)}</td><td className="px-2 text-right">{num(m.calls)}</td><td className="px-2 text-right">{pct(m.answerRate)}</td><td className="px-2 text-right">{pct(m.conv)}</td><td className="px-2 text-right">{baht(m.aov)}</td>
-            <td className="px-2 text-right">{off ? <>{baht(off.sales)}<span className={`block text-[11px] ${diff === 0 ? 'text-green-700' : 'text-amber-700'}`}>{diff === 0 ? 'ตรงกับรายวัน' : `ต่างจากรายวัน ${diff! > 0 ? '+' : ''}${baht(diff)}`}</span></> : <span className="text-gray-400">ไม่มี</span>}</td>
+            <td className="px-2 text-right">{off ? <>{baht(off.sales)}<span className={`block text-[11px] ${diff === 0 ? 'text-green-700' : 'text-amber-700'}`}>{diff === 0 ? 'ตรงกับรายวัน' : `ต่างจากรายวัน ${diff! > 0 ? '+' : ''}${baht(diff)}`}</span>{partial && <span className="block text-[11px] text-gray-400">รายงานสรุปถึง {Number(off.to.slice(8))} {MONTHS[Number(off.to.slice(5, 7))]} · เทียบเฉพาะช่วงนี้</span>}</> : <span className="text-gray-400">ไม่มี</span>}</td>
           </tr>
         })}</tbody>
       </table></div>
