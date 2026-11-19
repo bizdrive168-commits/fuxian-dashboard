@@ -141,7 +141,7 @@ function buildRows(single: string | null): RowDef[] {
   return [
     {
       key: 'gmv', kind: 'top', good: 'up', share: true,
-      label: 'ยอดขายทั้งร้าน', hint: 'ก่อนหักอะไรทั้งสิ้น (GMV)',
+      label: 'ยอดขายมาร์เก็ตเพลส', hint: 'ก่อนหักอะไรทั้งสิ้น (GMV)',
       pick: l => l.gmv, fmt: baht, sfmt: sBaht,
     },
     {

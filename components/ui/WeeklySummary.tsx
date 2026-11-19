@@ -164,7 +164,7 @@ function LastMonthCell({ row, current, lastMonth, hideDelta = false }:
 }
 
 const ROWS: Row[] = [
-  { group: 'เงินเข้ากระเป๋าจริง', label: 'ยอดขายทั้งร้าน', pick: t => t.gmv, fmt: baht, good: 'up', strong: true },
+  { group: 'เงินเข้ากระเป๋าจริง', label: 'ยอดขายมาร์เก็ตเพลส', pick: t => t.gmv, fmt: baht, good: 'up', strong: true },
   { label: 'กำไรสุทธิ', hint: 'หักค่าธรรมเนียม ต้นทุน และค่าแอดแล้ว', pick: t => t.netProfit, fmt: baht, good: 'up', strong: true, needsAdSpend: true },
   { label: 'กำไรคิดเป็น % ของยอดขาย', pick: t => t.netProfitMargin, fmt: pct, good: 'up', needsAdSpend: true, point: true },
 

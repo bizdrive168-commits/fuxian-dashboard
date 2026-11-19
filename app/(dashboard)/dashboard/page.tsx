@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { AllChannelsStrip } from '@/components/ui/AllChannelsStrip'
 import { KpiCard } from '@/components/ui/KpiCard'
 import { ProfitWaterfall } from '@/components/ui/ProfitWaterfall'
 import { ProfitTrendChart } from '@/components/charts/ProfitTrendChart'
@@ -221,11 +222,12 @@ export default function DashboardPage() {
           <div role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">ข้อมูลยังไม่ครบทุกวันหรือทุกช่องทาง ยอดรวมด้านล่างเป็นเฉพาะข้อมูลที่ได้รับแล้ว</div>}
 
         {daily.some((d: any) => d.gmv > 0 && d.adSpend === 0) && <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">บางวันมียอดขายแต่ยังไม่มีค่าโฆษณา กรุณาตรวจสถานะซิงค์ก่อนใช้กำไรประมาณการ</div>}
+        {platform === 'all' && data?.period?.from && <AllChannelsStrip from={data.period.from} to={data.period.to} marketplaceGmv={kpis ? kpis.gmv : null} />}
         {/* KPI Cards — 6 ตัวหลัก ไม่ซ้ำ */}
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <KpiCard
             period={scopeLabel}
-            title="GMV รวม"
+            title={platform === 'all' ? 'GMV มาร์เก็ตเพลส' : 'GMV รวม'}
             value={kpis ? formatCurrency(kpis.gmv) : '—'}
             icon={ShoppingBag}
             color="#1B3A8C"
