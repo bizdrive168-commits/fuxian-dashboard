@@ -34,6 +34,9 @@ export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; t
   const total = Object.values(sum).reduce((a, b) => a + b, 0)
   const market = CHANNELS.filter(c => c.market).reduce((s, c) => s + sum[c.key], 0)
   const match = marketplaceGmv === null || Math.abs(market - marketplaceGmv) < 1
+  // วันที่ช่องทางนั้นยังไม่มีข้อมูลเลย (บอตซิงก์ไม่สำเร็จ) — CRM เว้นวันอาทิตย์/วันที่ไม่ได้ส่งรายงาน ไม่นับเป็นขาด
+  const day = (s: string) => Number(s.slice(8, 10)) + '/' + Number(s.slice(5, 7))
+  const missing = Object.fromEntries(CHANNELS.map(ch => [ch.key, ch.key === 'crm' ? [] : rows.filter(r => r.actual[ch.key] == null).map(r => r.date)]))
   return <section className="rounded-xl border border-gray-200 bg-white p-4 space-y-3" aria-label="ยอดขายรวมทุกช่องทาง">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <div>
@@ -50,6 +53,7 @@ export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; t
         <div className="flex items-center gap-1.5 text-gray-500"><i className="inline-block h-2 w-2 rounded-full" style={{ background: ch.color }} />{ch.label}</div>
         <div className="mt-0.5 font-semibold tabular-nums text-gray-900">{baht(sum[ch.key])}</div>
         <div className="text-[11px] text-gray-400">{total > 0 ? (sum[ch.key] / total * 100).toFixed(1) : '0'}%</div>
+        {missing[ch.key].length > 0 && <div className="mt-0.5 text-[11px] font-medium text-amber-700" title={missing[ch.key].join(', ')}>⚠ ยังไม่มีข้อมูล {missing[ch.key].length === 1 ? day(missing[ch.key][0]) : `${day(missing[ch.key][0])}–${day(missing[ch.key][missing[ch.key].length - 1])}`}</div>}
       </div>)}
     </div>
     <p className="text-[11px] text-gray-500">
