@@ -12,6 +12,10 @@ export interface FeeRates {
    *  GMV ที่ sync เข้ามาเป็นยอดก่อนหักคืน ถ้าไม่หักตรงนี้กำไรจะสูงเกินจริง
    *  (TikTok คืนถึง 14.79% ในเดือน ก.ค. — ตัวนี้พลิกกำไรทั้งช่องได้เลย) */
   refund: number
+  /** % ค่าธรรมเนียมวัดจากฐานไหนใน statement — ใช้เมื่อหักยอดยกเลิก "จริง" (ไม่ใช่ % ประมาณการ)
+   *  'net'   = วัดจากราคาสินค้าของออเดอร์ที่ได้เงินจริง (Shopee / Lazada) → ออเดอร์ที่ยกเลิกไม่เสียค่าธรรมเนียม
+   *  'gross' = วัดจากยอดรวมก่อนหักเงินคืน (TikTok — ฐานตรงกับ Compass) → ค่าธรรมเนียมยังคิดบน GMV เต็ม */
+  feeBase: 'net' | 'gross'
 }
 
 export const DEFAULT_FEE_RATES: FeeRates = {
@@ -21,6 +25,7 @@ export const DEFAULT_FEE_RATES: FeeRates = {
   affiliate: 2.36,
   cogs: 30,
   refund: 0.11,
+  feeBase: 'net',
 }
 
 // Lazada fee rates — % ของยอดขาย จากรายงานการเงินจริงร้าน Fuxian (TH1JR35XOC) ก.ค. 2026
@@ -36,6 +41,7 @@ export const LAZADA_FEE_RATES: FeeRates = {
   affiliate: 7.08,  // โปรแกรม LazCoins 2.50 + ส่วนลด LazCoins (การตลาด) 4.58
   cogs: 30,
   refund: 0,
+  feeBase: 'net',
 }
 
 // TikTok fee rates — % ของยอดสินค้า จากรายงานธุรกิจจริง TikTok Shop เดือน ก.ค. 2026 (เต็มเดือน)
@@ -54,6 +60,7 @@ export const TIKTOK_FEE_RATES: FeeRates = {
   affiliate: 4.87,  // คอมมิชชั่นแอฟฟิลิเอต 4.14 + แอฟฟิลิเอตโฆษณาร้านค้า 0.73
   cogs: 30,
   refund: 14.79,
+  feeBase: 'gross',
 }
 
 // ป้ายชื่อรายการหักของแต่ละแพลตฟอร์ม — slot เดียวกันแต่ชื่อค่าธรรมเนียมไม่เหมือนกัน
@@ -133,18 +140,22 @@ export interface ProfitBreakdown {
   roasOnProfit: number  // net profit / ad spend
 }
 
-export function calcProfit(gmv: number, adSpend: number, rates: FeeRates = DEFAULT_FEE_RATES): ProfitBreakdown {
+/** actualRefund = ยอดยกเลิก/คืนเงิน "จริง" ของช่วงนั้น (จาก cancel-sync) — ถ้าส่งมาใช้แทน % ประมาณการจาก statement
+ *  ไม่ส่ง (undefined) = ยังไม่มีข้อมูลยกเลิกจริง ใช้ % ประมาณการตามเดิม */
+export function calcProfit(gmv: number, adSpend: number, rates: FeeRates = DEFAULT_FEE_RATES, actualRefund?: number): ProfitBreakdown {
   // GMV ที่ sync เข้ามาเป็นยอดก่อนหักเงินคืน (Shopee paid_gmv / TikTok Compass / Lazada payAmount)
-  // ค่าธรรมเนียมคิดบนยอดก่อนคืน (วัด % มาจาก statement แบบนั้น) แต่ต้นทุนสินค้าคิดบนของที่ขายจริง
-  // เพราะของที่ถูกตีกลับได้คืนเข้าสต๊อก
-  const refundAmount = gmv * ((rates.refund ?? 0) / 100)
+  // ต้นทุนสินค้าคิดบนของที่ขายจริง เพราะของที่ถูกยกเลิก/ตีกลับได้คืนเข้าสต๊อก
+  const useActual = typeof actualRefund === 'number' && Number.isFinite(actualRefund)
+  const refundAmount = useActual ? Math.min(Math.max(actualRefund!, 0), Math.max(gmv, 0)) : gmv * ((rates.refund ?? 0) / 100)
   const netSales = gmv - refundAmount
+  // ฐานค่าธรรมเนียม: ใช้ยอดจริงและ statement วัดจากออเดอร์ที่ได้เงิน → คิดบนยอดหลังหักยกเลิก · นอกนั้นคิดบน GMV ตามเดิม
+  const feeBase = useActual && rates.feeBase === 'net' ? netSales : gmv
 
   const cogsAmount = netSales * (rates.cogs / 100)
-  const affiliateAmount = gmv * (rates.affiliate / 100)
-  const commissionAmount = gmv * (rates.commission / 100)
-  const serviceAmount = gmv * (rates.service / 100)
-  const transactionAmount = gmv * (rates.transaction / 100)
+  const affiliateAmount = feeBase * (rates.affiliate / 100)
+  const commissionAmount = feeBase * (rates.commission / 100)
+  const serviceAmount = feeBase * (rates.service / 100)
+  const transactionAmount = feeBase * (rates.transaction / 100)
   const totalDeductions = refundAmount + cogsAmount + affiliateAmount + commissionAmount + serviceAmount + transactionAmount + adSpend
   const netProfit = gmv - totalDeductions
   const netProfitMargin = gmv > 0 ? (netProfit / gmv) * 100 : 0
@@ -173,18 +184,20 @@ export function calcProfit(gmv: number, adSpend: number, rates: FeeRates = DEFAU
 /** รวมกำไรข้ามช่องทาง — ต้องคิดแยกเรตต่อช่องก่อนค่อยบวก
  *  บวก GMV ทุกช่องแล้วค่อยคูณ % เดียวไม่ได้ เพราะ Shopee หัก 27.25% / Lazada 30.98% / TikTok 24.10% */
 export function calcProfitAcrossPlatforms(
-  rows: { gmv: number; adSpend: number; platform?: string }[]
+  rows: { gmv: number; adSpend: number; platform?: string; refund?: number | null }[]
 ): ProfitBreakdown {
-  const byPlatform = new Map<string, { gmv: number; adSpend: number }>()
+  // refund = ยอดยกเลิกจริงของแถวนั้น · null/undefined = ช่องนั้นยังไม่มีข้อมูลยกเลิกจริง → ทั้งช่องใช้ % ประมาณการ
+  const byPlatform = new Map<string, { gmv: number; adSpend: number; refund: number; hasRefund: boolean }>()
   for (const r of rows) {
     const key = r.platform ?? 'shopee'
-    const cur = byPlatform.get(key) ?? { gmv: 0, adSpend: 0 }
+    const cur = byPlatform.get(key) ?? { gmv: 0, adSpend: 0, refund: 0, hasRefund: false }
     cur.gmv += r.gmv ?? 0
     cur.adSpend += r.adSpend ?? 0
+    if (typeof r.refund === 'number') { cur.refund += r.refund; cur.hasRefund = true }
     byPlatform.set(key, cur)
   }
 
-  const parts = [...byPlatform.entries()].map(([p, v]) => calcProfit(v.gmv, v.adSpend, feeRatesFor(p)))
+  const parts = [...byPlatform.entries()].map(([p, v]) => calcProfit(v.gmv, v.adSpend, feeRatesFor(p), v.hasRefund ? v.refund : undefined))
   const sum = (pick: (b: ProfitBreakdown) => number) => parts.reduce((s, b) => s + pick(b), 0)
 
   const gmv = sum(b => b.gmv)

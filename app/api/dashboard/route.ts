@@ -35,11 +35,18 @@ export async function GET(req: NextRequest) {
 
     const fromKey = from.toISOString().slice(0, 10)
     const toKey = to.toISOString().slice(0, 10)
+    // ยอดยกเลิกรายวันต่อช่อง (ตามวันที่สั่งซื้อ) — ใช้หักออกจากกำไรรายวัน · ช่องที่ไม่มี snapshot ไม่อยู่ใน cancelPlatforms
+    const cancelByDay = new Map<string, number>()
+    const cancelPlatforms = new Set<string>()
     const cancellations = cancelRows.filter(Boolean).reduce((acc, r: any) => {
-      for (const d of (r.snap?.daily ?? [])) {
+      if (!Array.isArray(r.snap?.daily)) return acc
+      cancelPlatforms.add(r.platform)
+      for (const d of r.snap.daily) {
         if (d.date >= fromKey && d.date <= toKey) {
           acc.cases += d.cases ?? 0
           acc.refund += d.refund ?? 0
+          const k = `${r.platform}:${String(d.date).slice(0, 10)}`
+          cancelByDay.set(k, (cancelByDay.get(k) ?? 0) + (Number(d.refund) || 0))
         }
       }
       return acc
@@ -93,8 +100,12 @@ export async function GET(req: NextRequest) {
     // per-day adSpend: ใช้ค่าที่ collector ดึงมาตรง ๆ ทุกช่อง (ไม่มีการเฉลี่ย/เดาแล้ว)
     const dailyData = metrics.map(m => {
       const dayAdSpend = parseFloat((m.adSpend ?? 0).toFixed(2))
+      const dayKey = m.date instanceof Date ? m.date.toISOString().slice(0, 10) : String(m.date).slice(0, 10)
+      const pfm = (m as any).platform as string
       return {
-        date: m.date instanceof Date ? m.date.toISOString().slice(0, 10) : String(m.date).slice(0, 10),
+        date: dayKey,
+        // ยอดยกเลิกจริงของวันนั้น — null = ช่องนี้ยังไม่มีข้อมูลยกเลิก (กำไรจะใช้ % ประมาณการแทน)
+        cancelAmount: cancelPlatforms.has(pfm) ? parseFloat((cancelByDay.get(`${pfm}:${dayKey}`) ?? 0).toFixed(2)) : null,
         // ต้องส่ง platform ออกไปด้วย ไม่งั้นแท็บ "รวม" คิดกำไรด้วยเรตค่าธรรมเนียม Shopee ทั้งก้อน
         // (feeRatesFor('all') → DEFAULT_FEE_RATES) ทั้งที่ Lazada/TikTok หักคนละ %
         platform: (m as any).platform,

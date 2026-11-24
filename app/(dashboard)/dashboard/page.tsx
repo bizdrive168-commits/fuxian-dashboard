@@ -95,8 +95,12 @@ export default function DashboardPage() {
   // แท็บ "รวม" ต้องคิดกำไรแยกเรตรายช่องก่อนบวก ไม่งั้นได้เรต Shopee ทั้งก้อน
   // (ตัวเลขจะไม่ตรงกับตารางสรุปภาพรวมด้านล่างที่คิดถูกอยู่แล้ว)
   const mixedChannels = platform === 'all' && daily.some((d: any) => d.platform)
+  // หักยอดยกเลิก/คืนเงิน "จริง" ของช่วงที่เลือก (cancelAmount รายวันจาก cancel-sync) แทน % ประมาณการจาก statement
+  // ช่องที่ยังไม่มีข้อมูลยกเลิก (cancelAmount = null) ใช้ % ประมาณการตามเดิม
+  const profitRows = daily.map((d: any) => ({ ...d, refund: d.cancelAmount }))
+  const actualRefundUsed = daily.length > 0 && daily.every((d: any) => typeof d.cancelAmount === 'number')
   const totalProfit = kpis
-    ? (mixedChannels ? calcProfitAcrossPlatforms(daily) : calcProfit(kpis.gmv, kpis.adSpend, feeRates))
+    ? (mixedChannels || daily.some((d: any) => d.platform) ? calcProfitAcrossPlatforms(profitRows) : calcProfit(kpis.gmv, kpis.adSpend, feeRates))
     : null
 
   // daily data พร้อม profit — ใช้เรตของช่องนั้น ๆ ถ้ารู้ว่าแถวนี้มาจากช่องไหน
@@ -104,7 +108,7 @@ export default function DashboardPage() {
     const row = acc[d.date] ?? { date: d.date, gmv: 0, adSpend: 0, netProfit: 0 }
     row.gmv += d.gmv
     row.adSpend += d.adSpend
-    row.netProfit += calcProfit(d.gmv, d.adSpend, feeRatesFor(d.platform)).netProfit
+    row.netProfit += calcProfit(d.gmv, d.adSpend, feeRatesFor(d.platform), typeof d.cancelAmount === 'number' ? d.cancelAmount : undefined).netProfit
     acc[d.date] = row
     return acc
   }, {})) as any[]
@@ -244,7 +248,7 @@ export default function DashboardPage() {
             value={totalProfit ? formatCurrency(totalProfit.netProfit) : '—'}
             icon={TrendingUp}
             color={totalProfit && totalProfit.netProfit >= 0 ? '#10B981' : '#ef4444'}
-            subtitle={totalProfit ? `${totalProfit.netProfitMargin.toFixed(1)}% ของ GMV` : ''}
+            subtitle={totalProfit ? `${totalProfit.netProfitMargin.toFixed(1)}% ของ GMV${actualRefundUsed ? ' · หักยกเลิกจริงแล้ว' : ''}` : ''}
           />
           <KpiCard
             period={scopeLabel}
@@ -362,9 +366,15 @@ export default function DashboardPage() {
               </div>
               <div className="text-center">
                 <div className="text-gray-500 mb-0.5">เงินคืน / ตีกลับ</div>
-                <div className={`font-medium ${feeRates.refund >= 10 ? 'text-red-600' : 'text-gray-900'}`}>
-                  {feeRates.refund}%
-                </div>
+                {actualRefundUsed && totalProfit && totalProfit.gmv > 0 ? (
+                  <div className={`font-medium ${totalProfit.refundAmount / totalProfit.gmv >= 0.1 ? 'text-red-600' : 'text-gray-900'}`}>
+                    {(totalProfit.refundAmount / totalProfit.gmv * 100).toFixed(1)}% <span className="font-normal text-gray-400">ยอดจริง</span>
+                  </div>
+                ) : (
+                  <div className={`font-medium ${feeRates.refund >= 10 ? 'text-red-600' : 'text-gray-900'}`}>
+                    {feeRates.refund}% <span className="font-normal text-gray-400">ประมาณ</span>
+                  </div>
+                )}
               </div>
               <div className="text-center">
                 <div className="text-gray-500 mb-0.5">{feeLabels.commission}</div>

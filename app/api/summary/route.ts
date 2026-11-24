@@ -26,14 +26,16 @@ interface Bucket {
   adSpend: number
   orders: number
   days: number
+  /** ยอดยกเลิก/คืนเงินจริงของช่วง (ตามวันที่สั่งซื้อ) — null = ช่องนี้ยังไม่มีข้อมูลยกเลิก ใช้ % ประมาณการแทน */
+  refund: number | null
 }
 
-const emptyBucket = (): Bucket => ({ gmv: 0, adSpend: 0, orders: 0, days: 0 })
+const emptyBucket = (): Bucket => ({ gmv: 0, adSpend: 0, orders: 0, days: 0, refund: null })
 
 /** ต้องได้ค่าเท่ากับที่แดชบอร์ดคิด: กำไร = ยอดขาย − ค่าธรรมเนียม − ต้นทุน − ค่าแอด */
 function summarise(b: Bucket, platform: string) {
   const rates = feeRatesFor(platform)
-  const p = calcProfit(b.gmv, b.adSpend, rates)
+  const p = calcProfit(b.gmv, b.adSpend, rates, b.refund ?? undefined)
   const margin = grossMarginRate(rates)
   return {
     gmv: b.gmv,
@@ -84,6 +86,30 @@ export async function GET(req: NextRequest) {
       orderBy: { date: 'asc' },
     })
 
+    // เงินคืน/ยกเลิกจริงต่อช่วง — อยู่คนละที่กับ dailyMetric (snapshot ของ cancel-sync)
+    // หักออกจากกำไรแล้ว (24 พ.ย. 69 เจ้าของให้ใช้ยอดหลังหักยกเลิก): ออเดอร์ที่ยกเลิกไม่นับเป็นยอดขาย
+    // ค่าธรรมเนียมคิดตามฐานของแต่ละช่อง (FeeRates.feeBase) · ช่องที่ไม่มี snapshot ยังใช้ % ประมาณการ
+    const snaps = await Promise.all(platforms.map(async (p) => {
+      const row = await prisma.syncLog.findFirst({
+        where: { platform: p, dataType: 'cancellation_snapshot' },
+        orderBy: { createdAt: 'desc' },
+      })
+      if (!row?.syncStatus) return null
+      try { return JSON.parse(row.syncStatus) } catch { return null }
+    }))
+    const cancelByDay = new Map<string, number>()
+    const cancelPlatforms = new Set<string>()
+    platforms.forEach((p, i) => {
+      if (!Array.isArray(snaps[i]?.daily)) return
+      cancelPlatforms.add(p)
+      for (const d of snaps[i].daily) {
+        const k = `${p}:${String(d.date).slice(0, 10)}`
+        cancelByDay.set(k, (cancelByDay.get(k) ?? 0) + (Number(d.refund) || 0))
+      }
+    })
+    const dayRefund = (platform: string, date: unknown): number | undefined =>
+      cancelPlatforms.has(platform) ? (cancelByDay.get(`${platform}:${new Date(date as any).toISOString().slice(0, 10)}`) ?? 0) : undefined
+
     const keys = ['today', 'yesterday', 'todayLastMonth', 'yesterdayLastMonth', 'week', 'prevWeek'] as const
     const buckets: Record<string, Record<string, Bucket>> = {}
     for (const p of platforms) {
@@ -102,6 +128,8 @@ export async function GET(req: NextRequest) {
           b[k].adSpend += r.adSpend ?? 0
           b[k].orders += r.orders ?? 0
           b[k].days += 1
+          const rf = dayRefund(r.platform, r.date)
+          if (rf !== undefined) b[k].refund = (b[k].refund ?? 0) + rf
         }
       }
     }
@@ -116,7 +144,7 @@ export async function GET(req: NextRequest) {
     const profitByDate = new Map<string, number>()
     for (const r of rows as any[]) {
       const day = new Date(r.date).toISOString().slice(0, 10)
-      const p = calcProfit(r.gmv ?? 0, r.adSpend ?? 0, feeRatesFor(r.platform))
+      const p = calcProfit(r.gmv ?? 0, r.adSpend ?? 0, feeRatesFor(r.platform), dayRefund(r.platform, r.date))
       profitByDate.set(day, (profitByDate.get(day) ?? 0) + p.netProfit)
     }
     const lossDays = Object.fromEntries(keys.map(k => {
@@ -149,18 +177,6 @@ export async function GET(req: NextRequest) {
     })) as Record<typeof keys[number], SummaryTotals>
 
     const iso = (d: Date) => d.toISOString().slice(0, 10)
-
-    // เงินคืน/ยกเลิกจริงต่อช่วง — อยู่คนละที่กับ dailyMetric (snapshot ของ cancel-sync)
-    // ยังไม่ได้หักออกจากกำไร: แพลตฟอร์มคืนค่าคอมฯ ให้บางส่วนเวลายกเลิก หักดื้อ ๆ จะเกินจริง
-    // เอามาโชว์ให้เห็นก่อน แล้วค่อยตัดสินใจว่าจะหักยังไงตอนได้ statement เดือนล่าสุด
-    const snaps = await Promise.all(platforms.map(async (p) => {
-      const row = await prisma.syncLog.findFirst({
-        where: { platform: p, dataType: 'cancellation_snapshot' },
-        orderBy: { createdAt: 'desc' },
-      })
-      if (!row?.syncStatus) return null
-      try { return JSON.parse(row.syncStatus) } catch { return null }
-    }))
 
     const refunds = Object.fromEntries(keys.map(k => {
       const fromKey = iso(windows[k].from)

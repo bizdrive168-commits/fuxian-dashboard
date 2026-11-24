@@ -390,7 +390,7 @@ export function WeeklySummary({ platform }: { platform: string }) {
             <span className="text-amber-800">
               เงินคืน/ยกเลิกใน 7 วันนี้ <b>{baht(refunds.week.amount)}</b> ({num(refunds.week.cases)} เคส)
               <span className="block text-[10px] text-amber-700 mt-0.5">
-                ยังไม่ได้หักออกจากกำไรด้านบน — กำไรจริงจะน้อยกว่าที่โชว์
+                หักออกจากกำไรด้านบนแล้ว (ตามวันที่สั่งซื้อ)
                 {total.week.gmv > 0 && ` (คิดเป็น ${((refunds.week.amount / total.week.gmv) * 100).toFixed(1)}% ของยอดขาย)`}
               </span>
             </span>
