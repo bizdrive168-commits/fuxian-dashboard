@@ -440,7 +440,7 @@ export default function DashboardPage() {
         <div className="glass-card p-4">
           <h3 className="text-sm font-bold text-gray-800 mb-1">GMV vs กำไรสุทธิ vs Ads</h3>
               <PeriodNote label={scopeLabel} />
-          <p className="text-xs text-gray-500 mb-3">เส้นประ = Ad Spend, เส้นเขียว = กำไรหลังหักทุกค่าใช้จ่าย</p>
+          <p className="text-xs text-gray-500 mb-3">เส้นประ = Ad Spend, เส้นเขียว = กำไรหลังหักทุกค่าใช้จ่าย · เส้นจุด (แกนขวา) = กำไรและค่าแอดคิดเป็น % ของ GMV รายวัน</p>
           <ProfitTrendChart data={dailyWithProfit} />
         </div>
 
