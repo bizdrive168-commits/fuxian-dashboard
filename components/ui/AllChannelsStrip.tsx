@@ -34,7 +34,6 @@ export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; t
   if (!rows) return null
   const sum = Object.fromEntries(CHANNELS.map(ch => [ch.key, rows.reduce((s, r) => s + (r.actual[ch.key] ?? 0), 0)]))
   const total = Object.values(sum).reduce((a, b) => a + b, 0)
-  const market = CHANNELS.filter(c => c.market).reduce((s, c) => s + sum[c.key], 0)
   // ยกเลิก/คืนเงิน: แต่ละช่องเก็บยอดมาไม่เหมือนกัน — มาร์เก็ตเพลสเป็นยอดก่อนหัก ส่วน Facebook/LINE ระบบออเดอร์ตัดออเดอร์ยกเลิกออกแล้ว
   // แปลงให้ทุกช่องมีครบ 3 ตัว: ก่อนหักยกเลิก / หักยกเลิก / สุทธิ จะได้ไม่ต้องเดาว่าตัวเลขไหนหักแล้วหรือยัง
   const split = Object.fromEntries(CHANNELS.map(ch => {
@@ -46,6 +45,8 @@ export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; t
   const grossTotal = CHANNELS.reduce((s, c) => s + split[c.key].gross, 0)
   const cancelTotal = CHANNELS.reduce((s, c) => s + (split[c.key].cancel ?? 0), 0)
   const cancelCases = CHANNELS.reduce((s, c) => s + (split[c.key].cases ?? 0), 0)
+  // GMV / กำไรด้านล่างของแดชบอร์ดยังคิดจากยอดก่อนหักยกเลิก → เทียบกับยอดก่อนหักของมาร์เก็ตเพลส
+  const market = CHANNELS.filter(c => c.market).reduce((s, c) => s + split[c.key].gross, 0)
   const match = marketplaceGmv === null || Math.abs(market - marketplaceGmv) < 1
   // วันที่ช่องทางนั้นยังไม่มีข้อมูลเลย (บอตซิงก์ไม่สำเร็จ) — CRM เว้นวันอาทิตย์/วันที่ไม่ได้ส่งรายงาน ไม่นับเป็นขาด
   const day = (s: string) => Number(s.slice(8, 10)) + '/' + Number(s.slice(5, 7))
@@ -59,7 +60,7 @@ export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; t
           ก่อนหักยกเลิก <b className="text-gray-900">{baht(grossTotal)}</b> − หักยกเลิก/คืนเงิน <b className="text-red-600">{baht(cancelTotal)}</b> ({cancelCases.toLocaleString('th-TH')} ออเดอร์)
         </div>
       </div>
-      <Link href="/targets" className="text-xs text-blue-700 hover:underline">ดูหน้า 🎯 เป้ายอดขาย →</Link>
+      <Link href="/targets" className="text-xs text-blue-700 hover:underline">ตัวเลขเดียวกับหน้า 🎯 เป้ายอดขาย →</Link>
     </div>
     <div className="h-2.5 flex overflow-hidden rounded-full bg-gray-100" role="img" aria-label="สัดส่วนยอดขายแต่ละช่องทาง">
       {total > 0 && CHANNELS.map(ch => sum[ch.key] > 0 && <div key={ch.key} style={{ width: `${sum[ch.key] / total * 100}%`, background: ch.color }} title={`${ch.label} ${baht(sum[ch.key])}`} />)}
@@ -99,10 +100,10 @@ export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; t
       </table>
     </div>
     <p className="text-[11px] text-gray-500">
-      การ์ดรายช่องด้านบนและหน้า 🎯 เป้ายอดขาย ใช้ยอดตามที่ระบบเก็บมา รวม {baht(total)}: Shopee · Lazada · TikTok เป็นยอด<b>ก่อนหักยกเลิก</b> ส่วน Facebook · LINE <b>หักออเดอร์ยกเลิกแล้ว</b> · CRM ไม่มีข้อมูลยกเลิก
+      การ์ดรายช่องด้านบนและหน้า 🎯 เป้ายอดขาย ใช้<b>ยอดสุทธิหลังหักยกเลิก</b>เหมือนกันทุกช่อง · CRM ไม่มีข้อมูลยกเลิก จึงใช้ยอดตามที่ทีมกรอก
     </p>
     <p className="text-[11px] text-gray-500">
-      ตัวเลขกำไรและ GMV ด้านล่างคิดเฉพาะ <b>มาร์เก็ตเพลส (Shopee · Lazada · TikTok) = {baht(market)}</b>
+      ตัวเลขกำไรและ GMV ด้านล่างคิดเฉพาะ <b>มาร์เก็ตเพลส (Shopee · Lazada · TikTok) ก่อนหักยกเลิก = {baht(market)}</b>
       {match ? ' ✓ ตรงกับ GMV ด้านล่าง' : <span className="text-amber-700"> · ไม่ตรงกับ GMV ด้านล่าง ({baht(marketplaceGmv ?? 0)}) อาจเป็นเพราะเพิ่งซิงก์ กดรีเฟรช</span>}
       {' '}· Facebook / LINE มาจากระบบออเดอร์ · CRM มาจากหน้า CRM ทีมเทเลเซลล์
     </p>

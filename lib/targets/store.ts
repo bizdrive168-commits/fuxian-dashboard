@@ -127,34 +127,42 @@ export function pickOwnChannel(input: {
   return { sales: null, orders: null, source: 'none' }
 }
 /** ยอดยกเลิก/คืนเงินของช่องหนึ่งในช่วงที่เลือก
- *  deducted = true  → ยอดขายที่แสดง "หักยกเลิกไปแล้ว" (Facebook / LINE จากระบบออเดอร์ ไม่นับออเดอร์สถานะยกเลิก)
- *  deducted = false → ยอดขายที่แสดง "ยังไม่หัก" (Shopee / Lazada / TikTok เป็นยอดชำระเงินจากหลังร้าน รวมออเดอร์ที่ยกเลิกทีหลัง)
+ *  deducted = true  → ยอดขายที่แสดง "หักยกเลิกไปแล้ว" — ทุกช่องที่มีข้อมูลยกเลิก (ตั้งแต่ 24 พ.ย. 69 เจ้าของให้ใช้ยอดสุทธิทุกหน้า)
+ *                      Facebook / LINE: ระบบออเดอร์ไม่นับออเดอร์สถานะยกเลิก · Shopee / Lazada / TikTok: ยอดชำระเงินจากหลังร้าน ลบยอดยกเลิกรายวัน
+ *  deducted = false → ยังไม่ได้หัก (ไม่มีข้อมูลยกเลิกของช่องนั้น)
  *  amount = null    → ไม่มีข้อมูลยกเลิกของช่องนี้ (CRM หรือแหล่งข้อมูลอ่านไม่ได้)
  *  dataFrom         → วันแรกที่มีข้อมูลยกเลิก ถ้าหลังวันเริ่มของช่วง แปลว่ายอดยกเลิกอาจไม่ครบทั้งช่วง */
 export interface ChannelCancel { amount: number | null; cases: number | null; deducted: boolean; dataFrom: string | null }
 
-export function sumCancelSnapshot(snapshotJson: unknown, from: string, to: string): { amount: number; cases: number; dataFrom: string | null } | null {
+export function sumCancelSnapshot(snapshotJson: unknown, from: string, to: string): { amount: number; cases: number; dataFrom: string | null; byDay: Map<string, number> } | null {
   if (typeof snapshotJson !== 'string') return null
   let daily: unknown
   try { daily = JSON.parse(snapshotJson)?.daily } catch { return null }
   if (!Array.isArray(daily)) return null
   let amount = 0, cases = 0, dataFrom: string | null = null
+  const byDay = new Map<string, number>()
   for (const d of daily) {
     const date = typeof d?.date === 'string' ? d.date.slice(0, 10) : ''
     if (!date) continue
     if (!dataFrom || date < dataFrom) dataFrom = date
     if (date < from || date > to) continue
     amount += Number(d.refund) || 0; cases += Number(d.cases) || 0
+    byDay.set(date, (byDay.get(date) ?? 0) + (Number(d.refund) || 0))
   }
-  return { amount: Math.round(amount * 100) / 100, cases, dataFrom }
+  return { amount: Math.round(amount * 100) / 100, cases, dataFrom, byDay }
 }
 
-export async function loadCancellations(from: string, to: string): Promise<Record<TargetChannel, ChannelCancel>> {
+/** totals = ยอดยกเลิกรวมของช่วง · marketDaily = ยอดยกเลิกรายวันของมาร์เก็ตเพลส (key `ช่อง:วันที่`) ไว้หักออกจากยอดรายวัน */
+export async function loadCancellations(from: string, to: string): Promise<{ totals: Record<TargetChannel, ChannelCancel>; marketDaily: Map<string, number> }> {
+  const marketDaily = new Map<string, number>()
   const out = Object.fromEntries(CHANNEL_KEYS.map(ch => [ch, { amount: null, cases: null, deducted: OMS_CHANNELS.includes(ch), dataFrom: null }])) as Record<TargetChannel, ChannelCancel>
   const snaps = await Promise.all(SYNCED.map(p => prisma.syncLog.findFirst({ where: { platform: p, dataType: 'cancellation_snapshot' }, orderBy: { createdAt: 'desc' } }).catch(() => null)))
   SYNCED.forEach((p, i) => {
     const s = sumCancelSnapshot(snaps[i]?.syncStatus, from, to)
-    if (s) out[p] = { ...s, deducted: false }
+    if (!s) return
+    // หักออกจากยอดรายวันใน loadTargetData แล้ว → ยอดที่แสดงของมาร์เก็ตเพลสเป็นยอดหลังหักเหมือน Facebook / LINE
+    out[p] = { amount: s.amount, cases: s.cases, dataFrom: s.dataFrom, deducted: true }
+    for (const [date, v] of s.byDay) marketDaily.set(`${p}:${date}`, v)
   })
   if (to >= OMS_SALES_FROM) {
     try {
@@ -169,7 +177,7 @@ export async function loadCancellations(from: string, to: string): Promise<Recor
       for (const r of rows) if (out[r.platform as TargetChannel]) out[r.platform as TargetChannel] = { amount: Number(r.total) || 0, cases: Number(r.orders) || 0, deducted: true, dataFrom: OMS_SALES_FROM }
     } catch (e) { console.error('targets: อ่านยอดยกเลิกจากระบบออเดอร์ไม่ได้', e) }
   }
-  return out
+  return { totals: out, marketDaily }
 }
 
 const dayKey = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10)
@@ -234,7 +242,8 @@ export async function loadTargetData(from: string, to: string, config: TargetCon
     for (const ch of CHANNEL_KEYS) {
       if (SYNCED.includes(ch)) {
         const m = metricMap.get(`${ch}:${date}`)
-        actual[ch] = m ? m.gmv : null
+        // ยอดสุทธิ = ยอดชำระเงิน − มูลค่าออเดอร์ที่ยกเลิก/คืนเงินของวันนั้น (ตามวันที่สั่งซื้อ) — ยอดย้อนหลังจึงลดลงได้เมื่อมีการยกเลิกเพิ่ม
+        actual[ch] = m ? Math.round((m.gmv - (cancellations.marketDaily.get(`${ch}:${date}`) ?? 0)) * 100) / 100 : null
         orders[ch] = m ? m.orders : null
       } else {
         const picked = pickOwnChannel({
@@ -259,5 +268,5 @@ export async function loadTargetData(from: string, to: string, config: TargetCon
   const lastSync: Record<string, string | null> = {}
   SYNCED.forEach((p, i) => { lastSync[p] = lastSyncRows[i]?.createdAt ? new Date(lastSyncRows[i].createdAt).toISOString() : null })
   if (!oms.available) console.error('targets: อ่านยอดจากระบบออเดอร์ไม่ได้', oms.error)
-  return { rows, months: resolved, freshness, lastSync, cancellations, oms: { available: oms.available, from: OMS_SALES_FROM, ...(oms.available ? {} : { error: 'ยังอ่านยอดจากระบบออเดอร์ไม่ได้' }) } }
+  return { rows, months: resolved, freshness, lastSync, cancellations: cancellations.totals, oms: { available: oms.available, from: OMS_SALES_FROM, ...(oms.available ? {} : { error: 'ยังอ่านยอดจากระบบออเดอร์ไม่ได้' }) } }
 }

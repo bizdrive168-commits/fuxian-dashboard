@@ -223,7 +223,7 @@ export function SalesTargetsApp() {
               <h1 className="text-lg font-bold text-gray-900">เป้ายอดขาย · ยอดรวมทุกช่องทาง</h1>
               <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-800">อัปเดตอัตโนมัติทุก 5 นาที</span>
             </div>
-            <p className="text-xs text-gray-500 mt-0.5">ตั้งเป้า · ติดตามยอดจริงเทียบเป้า รายวัน / รายสัปดาห์ / รายเดือน · ดูย้อนหลังได้ · เวลาไทย</p>
+            <p className="text-xs text-gray-500 mt-0.5">ตั้งเป้า · ติดตามยอดจริงเทียบเป้า รายวัน / รายสัปดาห์ / รายเดือน · ดูย้อนหลังได้ · เวลาไทย · ยอดจริง = ยอดสุทธิหลังหักออเดอร์ยกเลิก/คืนเงินแล้ว</p>
           </div>
           <div className="flex items-center gap-2 text-xs text-gray-500">
             {loadedAt && <span>โหลดล่าสุด {new Date(loadedAt).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit' })} น.</span>}
