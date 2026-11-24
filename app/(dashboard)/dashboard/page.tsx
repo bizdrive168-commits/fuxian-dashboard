@@ -227,15 +227,15 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
           <KpiCard
             period={scopeLabel}
-            title={platform === 'all' ? 'GMV มาร์เก็ตเพลส' : 'GMV รวม'}
+            title={platform === 'all' ? 'GMV มาร์เก็ตเพลส (ก่อนหักยกเลิก)' : 'GMV รวม (ก่อนหักยกเลิก)'}
             value={kpis ? formatCurrency(kpis.gmv) : '—'}
             icon={ShoppingBag}
             color="#1B3A8C"
             subtitle={
               // เงินคืนจริงจาก cancel-sync — เดิมช่องนี้เป็น 0 ตายตัวเลยไม่เคยโชว์
               (data?.cancellations?.refund ?? 0) > 0
-                ? `คืนเงินไป ฿${formatCompact(data.cancellations.refund)} (${formatNumber(data.cancellations.cases)} เคส)`
-                : 'ยอดขายก่อนหักค่าใช้จ่าย'
+                ? `หักยกเลิก/คืนเงิน ${formatCurrency(data.cancellations.refund)} (${formatNumber(data.cancellations.cases)} เคส) → สุทธิ ${formatCurrency(kpis.netSales)}`
+                : 'ยังไม่มียอดยกเลิก/คืนเงินในช่วงนี้'
             }
           />
           <KpiCard

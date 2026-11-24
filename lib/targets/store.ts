@@ -126,6 +126,52 @@ export function pickOwnChannel(input: {
   if (channel === 'facebook' && (botSales ?? 0) > 0) return { sales: botSales!, orders: null, source: 'bot' }
   return { sales: null, orders: null, source: 'none' }
 }
+/** ยอดยกเลิก/คืนเงินของช่องหนึ่งในช่วงที่เลือก
+ *  deducted = true  → ยอดขายที่แสดง "หักยกเลิกไปแล้ว" (Facebook / LINE จากระบบออเดอร์ ไม่นับออเดอร์สถานะยกเลิก)
+ *  deducted = false → ยอดขายที่แสดง "ยังไม่หัก" (Shopee / Lazada / TikTok เป็นยอดชำระเงินจากหลังร้าน รวมออเดอร์ที่ยกเลิกทีหลัง)
+ *  amount = null    → ไม่มีข้อมูลยกเลิกของช่องนี้ (CRM หรือแหล่งข้อมูลอ่านไม่ได้)
+ *  dataFrom         → วันแรกที่มีข้อมูลยกเลิก ถ้าหลังวันเริ่มของช่วง แปลว่ายอดยกเลิกอาจไม่ครบทั้งช่วง */
+export interface ChannelCancel { amount: number | null; cases: number | null; deducted: boolean; dataFrom: string | null }
+
+export function sumCancelSnapshot(snapshotJson: unknown, from: string, to: string): { amount: number; cases: number; dataFrom: string | null } | null {
+  if (typeof snapshotJson !== 'string') return null
+  let daily: unknown
+  try { daily = JSON.parse(snapshotJson)?.daily } catch { return null }
+  if (!Array.isArray(daily)) return null
+  let amount = 0, cases = 0, dataFrom: string | null = null
+  for (const d of daily) {
+    const date = typeof d?.date === 'string' ? d.date.slice(0, 10) : ''
+    if (!date) continue
+    if (!dataFrom || date < dataFrom) dataFrom = date
+    if (date < from || date > to) continue
+    amount += Number(d.refund) || 0; cases += Number(d.cases) || 0
+  }
+  return { amount: Math.round(amount * 100) / 100, cases, dataFrom }
+}
+
+export async function loadCancellations(from: string, to: string): Promise<Record<TargetChannel, ChannelCancel>> {
+  const out = Object.fromEntries(CHANNEL_KEYS.map(ch => [ch, { amount: null, cases: null, deducted: OMS_CHANNELS.includes(ch), dataFrom: null }])) as Record<TargetChannel, ChannelCancel>
+  const snaps = await Promise.all(SYNCED.map(p => prisma.syncLog.findFirst({ where: { platform: p, dataType: 'cancellation_snapshot' }, orderBy: { createdAt: 'desc' } }).catch(() => null)))
+  SYNCED.forEach((p, i) => {
+    const s = sumCancelSnapshot(snaps[i]?.syncStatus, from, to)
+    if (s) out[p] = { ...s, deducted: false }
+  })
+  if (to >= OMS_SALES_FROM) {
+    try {
+      const { rows } = await getCommercePool().query(
+        `SELECT platform, sum(orders)::int AS orders, sum(total)::float8 AS total
+           FROM commerce.dashboard_oms_daily_sales
+          WHERE tenant = $1 AND platform = ANY($2) AND status = 'cancelled' AND day BETWEEN $3 AND $4
+          GROUP BY 1`,
+        [OMS_TENANT, OMS_CHANNELS, [from, OMS_SALES_FROM].sort()[1], to],
+      )
+      for (const ch of OMS_CHANNELS) out[ch] = { amount: 0, cases: 0, deducted: true, dataFrom: OMS_SALES_FROM }
+      for (const r of rows) if (out[r.platform as TargetChannel]) out[r.platform as TargetChannel] = { amount: Number(r.total) || 0, cases: Number(r.orders) || 0, deducted: true, dataFrom: OMS_SALES_FROM }
+    } catch (e) { console.error('targets: อ่านยอดยกเลิกจากระบบออเดอร์ไม่ได้', e) }
+  }
+  return out
+}
+
 const dayKey = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10)
 
 export interface TargetData {
@@ -134,6 +180,7 @@ export interface TargetData {
   freshness: Record<TargetChannel, string | null>
   lastSync: Record<string, string | null>
   oms: { available: boolean; from: string; error?: string }
+  cancellations: Record<TargetChannel, ChannelCancel>
 }
 
 /** ยอดจริงรายวันของทุกช่อง + เป้ารายวัน ตั้งแต่ from ถึง to
@@ -143,7 +190,7 @@ export interface TargetData {
  *  - LINE / CRM: หน้าบันทึกยอดขายรายวันเท่านั้น */
 export async function loadTargetData(from: string, to: string, config: TargetConfig): Promise<TargetData> {
   const months = monthsBetween(from, to)
-  const [metrics, reports, lastSyncRows, latestRows, oms] = await Promise.all([
+  const [metrics, reports, lastSyncRows, latestRows, oms, cancellations] = await Promise.all([
     prisma.dailyMetric.findMany({
       where: { date: { gte: new Date(from + 'T00:00:00.000Z'), lte: new Date(to + 'T23:59:59.999Z') }, platform: { in: [...SYNCED, 'facebook'] } },
       orderBy: { date: 'asc' },
@@ -153,6 +200,7 @@ export async function loadTargetData(from: string, to: string, config: TargetCon
     Promise.all(SYNCED.map(p => prisma.syncLog.findFirst({ where: { platform: p, dataType: 'daily_metrics' }, orderBy: { createdAt: 'desc' } }))),
     Promise.all(SYNCED.map(p => prisma.dailyMetric.findFirst({ where: { platform: p }, orderBy: { date: 'desc' } }))),
     loadOmsDaily(from, to),
+    loadCancellations(from, to),
   ])
   const crm = await loadCrmDaily(from, to)
   const today = thaiNow().today
@@ -211,5 +259,5 @@ export async function loadTargetData(from: string, to: string, config: TargetCon
   const lastSync: Record<string, string | null> = {}
   SYNCED.forEach((p, i) => { lastSync[p] = lastSyncRows[i]?.createdAt ? new Date(lastSyncRows[i].createdAt).toISOString() : null })
   if (!oms.available) console.error('targets: อ่านยอดจากระบบออเดอร์ไม่ได้', oms.error)
-  return { rows, months: resolved, freshness, lastSync, oms: { available: oms.available, from: OMS_SALES_FROM, ...(oms.available ? {} : { error: 'ยังอ่านยอดจากระบบออเดอร์ไม่ได้' }) } }
+  return { rows, months: resolved, freshness, lastSync, cancellations, oms: { available: oms.available, from: OMS_SALES_FROM, ...(oms.available ? {} : { error: 'ยังอ่านยอดจากระบบออเดอร์ไม่ได้' }) } }
 }
