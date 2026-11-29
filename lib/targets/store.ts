@@ -61,8 +61,9 @@ const SYNCED: TargetChannel[] = ['shopee', 'lazada', 'tiktok']
 /** วันแรกที่บอทกลุ่ม Telegram รับออเดอร์ (ระบบเริ่ม 22 ต.ค. 69) — ก่อนหน้านี้ใช้หน้าบันทึกยอดขายรายวัน */
 export const OMS_SALES_FROM = '2026-10-22'
 export const OMS_CHANNELS: TargetChannel[] = ['facebook', 'line']
-/** ฉบับร่าง = ข้อมูลไม่ครบยังไม่ใช่ออเดอร์จริง · ยกเลิก = ไม่ได้ขาย */
-export const OMS_EXCLUDED_STATUSES = ['draft', 'cancelled']
+/** ยกเลิก = ไม่ได้ขาย → ไม่นับ
+ *  ฉบับร่าง (บอทอ่านโพสต์ได้ไม่ครบ เช่น ขาดรหัสไปรษณีย์) = ขายได้จริงแค่ที่อยู่ยังไม่ครบ → นับยอดด้วย (เจ้าของสั่ง 28 พ.ย. 69 — เดิมไม่นับ ยอดเลยต่ำกว่ากลุ่ม) */
+export const OMS_EXCLUDED_STATUSES = ['cancelled']
 const OMS_TENANT = 'fuxian'
 
 /** ยอด CRM รายวัน จากหน้า CRM telesales (รูปตั้งต้น + ที่กรอกบนเว็บ เหมือนหน้า /crm) รวมทุกคน
@@ -243,7 +244,9 @@ export async function loadTargetData(from: string, to: string, config: TargetCon
       if (SYNCED.includes(ch)) {
         const m = metricMap.get(`${ch}:${date}`)
         // ยอดสุทธิ = ยอดชำระเงิน − มูลค่าออเดอร์ที่ยกเลิก/คืนเงินของวันนั้น (ตามวันที่สั่งซื้อ) — ยอดย้อนหลังจึงลดลงได้เมื่อมีการยกเลิกเพิ่ม
-        actual[ch] = m ? Math.round((m.gmv - (cancellations.marketDaily.get(`${ch}:${date}`) ?? 0)) * 100) / 100 : null
+        // Shopee: เจ้าของสั่ง 29 พ.ย. 69 ให้ใช้ยอดตามหน้าหลัก Seller Centre ตรง ๆ (ชุด "ทำการสั่งซื้อ") → ไม่หักยกเลิก ไม่งั้นไม่ตรงกับ Shopee สักวัน
+        const cancelled = ch === 'shopee' ? 0 : cancellations.marketDaily.get(`${ch}:${date}`) ?? 0
+        actual[ch] = m ? Math.round((m.gmv - cancelled) * 100) / 100 : null
         orders[ch] = m ? m.orders : null
       } else {
         const picked = pickOwnChannel({

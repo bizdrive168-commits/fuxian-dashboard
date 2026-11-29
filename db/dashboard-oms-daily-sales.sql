@@ -19,5 +19,5 @@ grant select on commerce.dashboard_oms_daily_sales to commerce_runtime;
 -- ตรวจผล (ควรเห็นยอด facebook / line รายวัน)
 select day, platform, sum(orders) as orders, round(sum(total)) as total
 from commerce.dashboard_oms_daily_sales
-where tenant = 'fuxian' and platform in ('facebook', 'line') and status not in ('draft', 'cancelled')
+where tenant = 'fuxian' and platform in ('facebook', 'line') and status <> 'cancelled'
 group by 1, 2 order by 1 desc, 2 limit 20;
