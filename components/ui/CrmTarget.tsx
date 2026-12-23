@@ -72,7 +72,7 @@ export function TargetPanel({ rows, days, month, targets, user, dbReady, onSaved
       {team.needPerDay !== null && team.runRate !== null && team.gap! > 0 && !team.complete && <p className="text-xs text-gray-600">{team.needPerDay > team.runRate ? <>ต้องเพิ่มยอดต่อวันอีก <b className="text-red-700">{baht(team.needPerDay - team.runRate)} บาท</b> (+{pct(team.needPerDay / team.runRate - 1)}) จากค่าเฉลี่ยตอนนี้</> : <>ถ้ารักษาค่าเฉลี่ยนี้ไว้ จะ<b className="text-green-700">ถึงเป้า</b>ก่อนสิ้นเดือน</>}</p>}
     </div>}
 
-    <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+    <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
       <thead><tr className="text-left text-xs text-gray-500 border-b">{['พนักงาน', 'ยอดเดือนนี้', 'เป้า', 'ทำได้', 'คาดการณ์ปิดเดือน', '% ของเป้า (คาด)', 'ต้องทำ/วัน', 'สถานะ'].map((h, i) => <th key={h} className={`py-2 px-2 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
       <tbody>
         {agents.map(({ agent, f }) => { const s = status(f); return <tr key={agent} className="border-b border-gray-100">

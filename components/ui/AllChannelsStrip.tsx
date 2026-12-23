@@ -15,7 +15,7 @@ const CHANNELS = [
 const baht = (n: number) => '฿' + Math.round(n).toLocaleString('th-TH')
 
 interface Row { date: string; actual: Record<string, number | null> }
-interface Cancel { amount: number | null; cases: number | null; deducted: boolean; dataFrom: string | null }
+interface Cancel { amount: number | null; cases: number | null; deducted: boolean; dataFrom: string | null; exempt?: boolean }
 
 export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; to: string; marketplaceGmv: number | null }) {
   const [rows, setRows] = useState<Row[] | null>(null)
@@ -37,14 +37,14 @@ export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; t
   // ยกเลิก/คืนเงิน: แต่ละช่องเก็บยอดมาไม่เหมือนกัน — มาร์เก็ตเพลสเป็นยอดก่อนหัก ส่วน Facebook/LINE ระบบออเดอร์ตัดออเดอร์ยกเลิกออกแล้ว
   // แปลงให้ทุกช่องมีครบ 3 ตัว: ก่อนหักยกเลิก / หักยกเลิก / สุทธิ จะได้ไม่ต้องเดาว่าตัวเลขไหนหักแล้วหรือยัง
   const split = Object.fromEntries(CHANNELS.map(ch => {
-    const c = cancels[ch.key], shown = sum[ch.key], amt = c?.amount ?? null
+    const c = cancels[ch.key], shown = sum[ch.key], exempt = !!c?.exempt, amt = exempt ? null : c?.amount ?? null
     const gross = amt !== null && c!.deducted ? shown + amt : shown
     const partial = !!c?.dataFrom && amt !== null && c.dataFrom > from
-    return [ch.key, { gross, cancel: amt, cases: c?.cases ?? null, net: gross - (amt ?? 0), deducted: !!c?.deducted, partial, dataFrom: c?.dataFrom ?? null }]
+    return [ch.key, { gross, cancel: amt, exempt, exemptAmount: exempt ? c?.amount ?? null : null, cases: c?.cases ?? null, net: gross - (amt ?? 0), deducted: !!c?.deducted, partial, dataFrom: c?.dataFrom ?? null }]
   }))
   const grossTotal = CHANNELS.reduce((s, c) => s + split[c.key].gross, 0)
   const cancelTotal = CHANNELS.reduce((s, c) => s + (split[c.key].cancel ?? 0), 0)
-  const cancelCases = CHANNELS.reduce((s, c) => s + (split[c.key].cases ?? 0), 0)
+  const cancelCases = CHANNELS.reduce((s, c) => s + (split[c.key].exempt ? 0 : split[c.key].cases ?? 0), 0)
   // GMV / กำไรด้านล่างของแดชบอร์ดยังคิดจากยอดก่อนหักยกเลิก → เทียบกับยอดก่อนหักของมาร์เก็ตเพลส
   const market = CHANNELS.filter(c => c.market).reduce((s, c) => s + split[c.key].gross, 0)
   const match = marketplaceGmv === null || Math.abs(market - marketplaceGmv) < 1
@@ -85,7 +85,9 @@ export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; t
           {CHANNELS.map(ch => { const s = split[ch.key]; return <tr key={ch.key} className="border-b border-gray-100">
             <td className="py-1.5 pr-2 text-gray-700"><i className="mr-1.5 inline-block h-2 w-2 rounded-full" style={{ background: ch.color }} />{ch.label}</td>
             <td className="py-1.5 px-2 text-right text-gray-900">{baht(s.gross)}</td>
-            <td className="py-1.5 px-2 text-right">{s.cancel === null
+            <td className="py-1.5 px-2 text-right">{s.exempt
+              ? <span className="text-gray-500" title={s.exemptAmount ? `มียกเลิก ${baht(s.exemptAmount)} (${s.cases ?? 0}) แต่ไม่หักออก` : undefined}>ไม่หัก · ใช้ยอดตามหลังร้าน</span>
+              : s.cancel === null
               ? <span className="text-gray-400">ไม่มีข้อมูลยกเลิก</span>
               : <><span className={s.cancel > 0 ? 'text-red-600' : 'text-gray-500'}>−{baht(s.cancel)}</span> <span className="text-gray-400">({(s.cases ?? 0).toLocaleString('th-TH')})</span>{s.partial && <span className="ml-1 text-amber-700" title={`ข้อมูลยกเลิกของช่องนี้เริ่ม ${s.dataFrom} ยอดยกเลิกก่อนหน้านั้นยังไม่ถูกนับ`}>⚠ เริ่ม {day(s.dataFrom!)}</span>}</>}</td>
             <td className="py-1.5 pl-2 text-right font-semibold text-gray-900">{baht(s.net)}</td>
@@ -100,7 +102,7 @@ export function AllChannelsStrip({ from, to, marketplaceGmv }: { from: string; t
       </table>
     </div>
     <p className="text-[11px] text-gray-500">
-      การ์ดรายช่องด้านบนและหน้า 🎯 เป้ายอดขาย ใช้<b>ยอดสุทธิหลังหักยกเลิก</b>เหมือนกันทุกช่อง · CRM ไม่มีข้อมูลยกเลิก จึงใช้ยอดตามที่ทีมกรอก
+      หน้า 🎯 เป้ายอดขาย และสรุปยอดรายวันในกลุ่ม ใช้<b>ยอดที่ลูกค้าจ่ายจริงจากระบบออเดอร์ ไม่นับยกเลิก/ยังไม่จ่าย</b> ทุกช่อง (เจ้าของสั่ง 13 ธ.ค. 69) · การ์ดรายช่องด้านบนยังเป็นยอดตามหลังร้าน (ราคาก่อนส่วนลด รวมยกเลิก) · CRM ไม่มีข้อมูลยกเลิก จึงใช้ยอดตามที่ทีมกรอก
     </p>
     <p className="text-[11px] text-gray-500">
       ตัวเลขกำไรและ GMV ด้านล่างคิดเฉพาะ <b>มาร์เก็ตเพลส (Shopee · Lazada · TikTok) ก่อนหักยกเลิก = {baht(market)}</b>

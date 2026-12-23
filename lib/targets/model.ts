@@ -168,6 +168,8 @@ export interface DayRow {
   actual: Partial<Record<TargetChannel, number | null>>
   target: Partial<Record<TargetChannel, number>>
   orders: Partial<Record<TargetChannel, number | null>>
+  /** มาร์เก็ตเพลส: ยอดที่ลูกค้าจ่ายจริงจากระบบออเดอร์ (หลังหักยกเลิก/ยังไม่จ่าย/ส่วนลดแพลตฟอร์ม) — ไว้เทียบเท่านั้น */
+  paid?: Partial<Record<TargetChannel, number>>
 }
 
 export interface PeriodStats {

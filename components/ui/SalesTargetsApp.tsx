@@ -515,7 +515,7 @@ function ChannelTable({ stats, channels, freshness, lastSync }: { stats: PeriodS
       <h3 className="text-sm font-bold text-gray-800">แยกตามช่องทาง</h3>
       <p className="text-xs text-gray-500 mb-3">เป้าของแต่ละช่องมาจากเป้ารายเดือนที่ตั้งไว้ กระจายตามจำนวนวันในช่วงนี้</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs min-w-[860px]">
+        <table className="tbl w-full text-xs min-w-[860px]">
           <thead>
             <tr className="text-gray-500">
               <th className="text-left py-2 px-2">ช่องทาง</th>
@@ -578,7 +578,7 @@ function WeekBreakdown({ rows, from, to, channels, now, onOpen }: { rows: DayRow
       <h3 className="text-sm font-bold text-gray-800 mb-1">รายสัปดาห์ในเดือนนี้</h3>
       <p className="text-xs text-gray-500 mb-3">สัปดาห์เริ่มวันจันทร์ · สัปดาห์ที่คร่อมเดือนนับเฉพาะวันในเดือนนี้ · กดแถวเพื่อดูสัปดาห์นั้น</p>
       <div className="overflow-x-auto">
-        <table className="w-full text-xs min-w-[720px]">
+        <table className="tbl w-full text-xs min-w-[720px]">
           <thead><tr className="text-gray-500">{['สัปดาห์', 'ยอดจริง', 'เป้า', '% ของเป้า', 'ขาด / เกิน', 'สถานะ'].map(h => <th key={h} className={`py-2 px-2 ${h === 'สัปดาห์' || h === '% ของเป้า' || h === 'สถานะ' ? 'text-left' : 'text-right'}`}>{h}</th>)}</tr></thead>
           <tbody>
             {weeks.map(({ f, t, s }) => (
@@ -626,7 +626,7 @@ function DailyTable({ rows, from, to, channels, today, title, onOpen }: { rows: 
       </div>
       <p className="text-xs text-gray-500 mb-3">“—” = ยังไม่มีข้อมูลวันนั้น (ไม่ใช่ขายได้ 0) · กดแถวเพื่อดูวันนั้น</p>
       <div className="overflow-x-auto max-h-[560px] overflow-y-auto">
-        <table className="w-full text-xs" style={{ minWidth: 760 + channels.length * 90 }}>
+        <table className="tbl w-full text-xs" style={{ minWidth: 760 + channels.length * 90 }}>
           <thead className="sticky top-0 z-10">
             <tr className="text-gray-500">
               <th className="text-left py-2 px-2">วันที่</th>
@@ -704,7 +704,7 @@ function HistoryTable({ rows, mode, anchor, customFrom, customTo, channels, now,
         </ResponsiveContainer>
       )}
       <div className="overflow-x-auto mt-2">
-        <table className="w-full text-xs min-w-[820px]">
+        <table className="tbl w-full text-xs min-w-[820px]">
           <thead><tr className="text-gray-500">
             <th className="text-left py-2 px-2">ช่วง</th><th className="text-right py-2 px-2">ยอดจริง</th><th className="text-right py-2 px-2">เป้า</th>
             <th className="text-left py-2 px-2 w-[200px]">% ของเป้า</th><th className="text-right py-2 px-2">ขาด / เกิน</th><th className="text-right py-2 px-2">ออเดอร์</th>
@@ -857,7 +857,7 @@ function ChangeLog({ history }: { history: TargetChange[] }) {
     <details className="glass-card p-5">
       <summary className="cursor-pointer text-sm font-bold text-gray-800">ประวัติการแก้ไขเป้า ({history.length} ครั้งล่าสุด)</summary>
       <div className="overflow-x-auto mt-3">
-        <table className="w-full text-xs min-w-[640px]">
+        <table className="tbl w-full text-xs min-w-[640px]">
           <thead><tr className="text-gray-500"><th className="text-left py-2 px-2">เวลา</th><th className="text-left py-2 px-2">เดือน</th><th className="text-right py-2 px-2">เป้าเดิม</th><th className="text-right py-2 px-2">เป้าใหม่</th><th className="text-left py-2 px-2">ผู้แก้ไข</th></tr></thead>
           <tbody>
             {history.map(h => (

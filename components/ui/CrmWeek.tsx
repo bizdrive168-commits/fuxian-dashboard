@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowUp, ArrowDown, Info } from 'lucide-react'
 import { CENTER, formatTalkTime, type AgentDay } from '@/lib/crm/model'
+import { isFocusProduct, salesTone, TONE_STYLE } from '@/lib/crm/focus'
 import { addDays, change, periods, summarize, BASE_PRODUCTS, type Period, type ProductData } from '@/lib/crm/compare'
 
 const MONTHS = ['', 'ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
@@ -19,6 +20,7 @@ export const periodLabel = (p: Period) => p.from === p.to ? dayName(p.from) : `$
 function Explain({ children }: { children: ReactNode }) {
   return <p className="flex gap-2 text-xs leading-relaxed text-gray-500"><Info size={14} className="mt-0.5 shrink-0 text-blue-400" aria-hidden /> <span>{children}</span></p>
 }
+export function FocusBadge() { return <span className="ml-1.5 rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-semibold text-white align-middle">โปรเน้น</span> }
 /** ป้ายบอกเพิ่ม/ลด · rateDiff = แสดงเป็นจุด % แทน % เปลี่ยนแปลง */
 function Delta({ cur, prev, rateDiff }: { cur: number | null; prev: number | null; rateDiff?: boolean }) {
   if (cur === null || prev === null) return <span className="text-gray-400">—</span>
@@ -145,7 +147,7 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
     <section className="glass-card p-5 space-y-3">
       <h2 className="font-semibold">ตัวเลขทั้งหมด{hasPrev ? ' เทียบ 2 ช่วง' : ''}</h2>
       <Explain>{hasPrev ? 'ลูกศรเขียว = เพิ่มขึ้น · แดง = ลดลง · อัตรา (%) แสดงเป็น “จุด” เช่น 30% → 32% = เพิ่ม 2 จุด · ' : ''}คอลัมน์ขวาบอกว่าแต่ละตัวคำนวณจากอะไร</Explain>
-      <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+      <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
         <Head cols={['ตัวชี้วัด', hasPrev && prevName, curName, hasPrev && 'เปลี่ยนแปลง', 'คำนวณจาก']} />
         <tbody>{metrics.map(m => <tr key={m.name} className="border-b border-gray-100">
           <td className="py-2.5 px-2 font-medium">{m.name}</td>
@@ -159,8 +161,9 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
 
     {cur.calendar.length <= 31 && <section className="glass-card p-5 space-y-3">
       <h2 className="font-semibold">รายวัน</h2>
+      <p className="flex flex-wrap gap-4 text-xs text-gray-600">สียอดขายรายวัน:{(['good', 'mid', 'low'] as const).map(t => <span key={t} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: TONE_STYLE[t].bar }} />{TONE_STYLE[t].label}</span>)}</p>
       {sameWeekday && <Explain>คอลัมน์ขวาสุดเทียบยอดกับวันเดียวกันของสัปดาห์ก่อน (เช่น จันทร์กับจันทร์)</Explain>}
-      <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+      <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
         <Head cols={['วันที่', 'โทรออก', 'รับสาย', 'รับสาย %', 'ออเดอร์', 'ปิดการขาย %', 'ยอดขาย', 'เฉลี่ย/ออเดอร์', 'ชุดที่ขาย', 'จากศูนย์', sameWeekday && 'สัปดาห์ก่อน', sameWeekday && 'เทียบ']} />
         <tbody>
           {cur.calendar.map(d => {
@@ -171,13 +174,13 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
               <td className="py-2.5 px-2 font-medium">{dayName(d)}</td>
               <td className="px-2 text-right">{num(r.calls)}</td><td className="px-2 text-right">{num(r.answered)}</td><td className="px-2 text-right">{pct(r.answerRate)}</td>
               <td className="px-2 text-right">{num(r.orders)}</td><td className="px-2 text-right">{pct(r.conv)}</td>
-              <td className="px-2 text-right font-semibold">{baht(r.sales)}</td><td className="px-2 text-right">{baht(r.aov)}</td>
+              <td className="px-2 text-right font-semibold"><span className={`inline-block min-w-[72px] rounded-md px-2 py-0.5 ${TONE_STYLE[salesTone(r.sales)].cell}`}>{baht(r.sales)}</span></td><td className="px-2 text-right">{baht(r.aov)}</td>
               <td className="px-2 text-right">{pdata.days.has(d) ? num(units) : '—'}</td><td className="px-2 text-right">{r.centerSales ? baht(r.centerSales) : '–'}</td>
               {sameWeekday && <><td className="px-2 text-right text-gray-500">{p ? baht(p.sales) : '—'}</td>
                 <td className="px-2 text-right">{p ? <Delta cur={r.sales} prev={p.sales} /> : <span className="text-gray-400">—</span>}</td></>}
             </tr>
           })}
-          {([[`รวม${curName}`, a, true], ...(hasPrev ? [[`รวม${prevName}`, b, false]] : [])] as [string, typeof a, boolean][]).map(([name, s, bold]) => <tr key={name} className={bold ? 'bg-blue-50/60 font-semibold' : 'bg-gray-50 text-gray-600'}>
+          {([[`รวม${curName}`, a], ...(hasPrev ? [[`รวม${prevName}`, b]] : [])] as [string, typeof a][]).map(([name, s]) => <tr key={name} className="row-total">
             <td className="py-2.5 px-2">{name}</td>
             <td className="px-2 text-right">{num(s.calls)}</td><td className="px-2 text-right">{num(s.answered)}</td><td className="px-2 text-right">{pct(s.answerRate)}</td>
             <td className="px-2 text-right">{num(s.orders)}</td><td className="px-2 text-right">{pct(s.conv)}</td>
@@ -191,7 +194,7 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
     <section className="glass-card p-5 space-y-3">
       <h2 className="font-semibold">พนักงานขาย{hasPrev ? ' เทียบ 2 ช่วง' : ''}</h2>
       <Explain>ปิดการขาย % ของพนักงาน = ออเดอร์ของคนนั้น ÷ สายที่ลูกค้ารับ · “ศูนย์” ไม่มีข้อมูลการโทร{hasPrev ? ' · ตัวเลขในวงเล็บ = ' + prevName : ''}</Explain>
-      <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+      <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
         <Head cols={['พนักงาน', 'วันทำงาน', 'โทรออก', 'รับสาย %', hasPrev ? 'ออเดอร์ (ก่อน → ล่าสุด)' : 'ออเดอร์', 'ปิดการขาย %', 'เฉลี่ย/ออเดอร์', 'สัดส่วนยอด', hasPrev && 'ยอดก่อนหน้า', 'ยอดขาย', hasPrev && 'เทียบ']} />
         <tbody>{agentNames.map(n => {
           const x = a.agents.find(v => v.agent === n), y = hasPrev ? b.agents.find(v => v.agent === n) : undefined
@@ -216,14 +219,15 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
     <section className="glass-card p-5 space-y-3">
       <h2 className="font-semibold">รายสินค้าตามรหัส{hasPrev ? ' เทียบ 2 ช่วง' : ''}</h2>
       <Explain>“ชุด” คือจำนวนแพ็กที่ขาย เช่น มิลติออยล์ P3 (3 กล่อง) 1 ชุด ราคา 1,090 บาท · จำนวนชุด = ยอดเงิน ÷ ราคาต่อชุด · ยอดเฉลี่ย/ชุด = ยอดเงิน ÷ จำนวนชุด{hasPrev ? ' · ตัวเลขในวงเล็บ = ' + prevName : ''}</Explain>
-      <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+      <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
         <Head cols={['รหัสสินค้า', 'สินค้า', 'ราคา/ชุด', hasPrev ? 'ชุด (ก่อน → ล่าสุด)' : 'ชุด', hasPrev && 'เทียบ', hasPrev && 'ยอดก่อนหน้า', 'ยอดขาย', hasPrev && 'เทียบ', 'สัดส่วนยอด', 'ยอดเฉลี่ย/ชุด', 'วันที่ขายได้']} />
         <tbody>
           {codes.map(c => {
             const x = a.products.find(p => p.code === c), y = hasPrev ? b.products.find(p => p.code === c) : undefined, i = info(c)
+            const hot = isFocusProduct(i)
             return <tr key={c} className="border-b border-gray-100">
               <td className="py-2.5 px-2 font-mono text-xs text-gray-500">{c}</td>
-              <td className="px-2"><div className="font-medium">{i.short}</div><div className="text-[11px] text-gray-400">{i.name}</div></td>
+              <td className="px-2"><div className="font-medium">{i.short}{hot && <FocusBadge />}</div><div className="text-[11px] text-gray-400">{i.name}</div></td>
               <td className="px-2 text-right">{baht(i.unitPrice)}</td>
               <td className="px-2 text-right">{hasPrev ? <>{y?.units ?? 0} → <b>{x?.units ?? 0}</b></> : <b>{x?.units ?? 0}</b>}</td>
               {hasPrev && <td className="px-2 text-right"><Delta cur={x?.units ?? 0} prev={y?.units ?? 0} /></td>}
@@ -235,7 +239,7 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
               <td className="px-2 text-right">{x?.daysSold ?? 0}{hasPrev && <span className="text-gray-400"> ({y?.daysSold ?? 0})</span>}</td>
             </tr>
           })}
-          <tr className="bg-blue-50/60 font-semibold"><td className="py-2.5 px-2" colSpan={3}>รวมทุกสินค้า</td>
+          <tr className="row-total"><td className="py-2.5 px-2" colSpan={3}>รวมทุกสินค้า</td>
             <td className="px-2 text-right">{hasPrev ? `${num(b.units)} → ${num(a.units)}` : num(a.units)}</td>{hasPrev && <td className="px-2 text-right"><Delta cur={a.units} prev={b.units} /></td>}
             {hasPrev && <td className="px-2 text-right">{baht(b.productSales)}</td>}<td className="px-2 text-right">{baht(a.productSales)}</td>{hasPrev && <td className="px-2 text-right"><Delta cur={a.productSales} prev={b.productSales} /></td>}
             <td className="px-2 text-right">100%</td><td className="px-2 text-right">{baht(a.unitPrice)}</td><td />
@@ -246,7 +250,7 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
 
     <section className="glass-card p-5 space-y-3">
       <h2 className="font-semibold">รวมตามกลุ่มสินค้า</h2>
-      <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+      <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
         <Head cols={['กลุ่มสินค้า', hasPrev ? 'ชุด (ก่อน → ล่าสุด)' : 'ชุด', hasPrev && 'ยอดก่อนหน้า', 'ยอดขาย', hasPrev && 'เทียบ', 'สัดส่วนยอด', '']} />
         <tbody>{families.map(f => <tr key={f.family} className="border-b border-gray-100">
           <td className="py-2.5 px-2 font-medium">{f.family}</td><td className="px-2 text-right">{hasPrev ? <>{f.ub} → <b>{f.ua}</b></> : <b>{f.ua}</b>}</td>
@@ -260,16 +264,16 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
     <section className="glass-card p-5 space-y-3">
       <h2 className="font-semibold">สินค้าแต่ละรหัส ขายได้กี่ชุด {cols.length === cur.calendar.length ? 'รายวัน' : cols[0]?.key.length === 7 ? 'รายเดือน' : 'รายสัปดาห์'}</h2>
       <Explain>ตัวเลข = จำนวนชุดที่ขาย · ชี้ที่ตัวเลขเพื่อดูยอดเงิน · ช่องว่าง = ไม่ได้ขาย · “—” = ไม่มีข้อมูลสินค้า</Explain>
-      <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
-        <thead><tr className="text-xs text-gray-500 border-b"><th className={th}>สินค้า</th>{cols.map(c => <th key={c.key} className={th}>{c.label}</th>)}<th className={th}>รวม</th></tr></thead>
+      <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
+        <thead><tr className="text-xs text-gray-500 border-b"><th className={th}>สินค้า</th>{cols.map(c => <th key={c.key} className={th}>{c.label}</th>)}<th className={`${th} col-total`}>รวม</th></tr></thead>
         <tbody>
           {a.products.map(p => <tr key={p.code} className="border-b border-gray-100">
-            <td className="py-2 px-2"><div className="font-medium">{p.short}</div><div className="font-mono text-[11px] text-gray-400">{p.code}</div></td>
+            <td className="py-2 px-2"><div className="font-medium">{p.short}{isFocusProduct(p) && <FocusBadge />}</div><div className="font-mono text-[11px] text-gray-400">{p.code}</div></td>
             {cols.map(c => { const v = cell(p, c.from, c.to); return <td key={c.key} className={`px-2 text-right ${v.units ? 'bg-blue-50 text-blue-900 font-medium' : 'text-gray-300'}`} title={v.units ? `${baht(v.sales)} บาท` : undefined}>{v.units || ''}</td> })}
-            <td className="px-2 text-right font-semibold">{p.units}</td>
+            <td className="px-2 text-right col-total">{p.units}</td>
           </tr>)}
-          <tr className="bg-gray-50 font-semibold"><td className="py-2 px-2">รวม (ชุด)</td>{cols.map(c => <td key={c.key} className="px-2 text-right">{anyProductDay(c.from, c.to) ? a.products.reduce((s, p) => s + cell(p, c.from, c.to).units, 0) : '—'}</td>)}<td className="px-2 text-right">{a.units}</td></tr>
-          <tr className="bg-gray-50 text-gray-600"><td className="py-2 px-2">ยอดสินค้า (บาท)</td>{cols.map(c => <td key={c.key} className="px-2 text-right">{anyProductDay(c.from, c.to) ? baht(a.products.reduce((s, p) => s + cell(p, c.from, c.to).sales, 0)) : '—'}</td>)}<td className="px-2 text-right">{baht(a.productSales)}</td></tr>
+          <tr className="row-total"><td className="py-2 px-2">รวม (ชุด)</td>{cols.map(c => <td key={c.key} className="px-2 text-right">{anyProductDay(c.from, c.to) ? a.products.reduce((s, p) => s + cell(p, c.from, c.to).units, 0) : '—'}</td>)}<td className="px-2 text-right col-total">{a.units}</td></tr>
+          <tr className="row-total"><td className="py-2 px-2">ยอดสินค้า (บาท)</td>{cols.map(c => <td key={c.key} className="px-2 text-right">{anyProductDay(c.from, c.to) ? baht(a.products.reduce((s, p) => s + cell(p, c.from, c.to).sales, 0)) : '—'}</td>)}<td className="px-2 text-right col-total">{baht(a.productSales)}</td></tr>
         </tbody>
       </table></div>
     </section>
@@ -277,7 +281,7 @@ export function Comparison({ rows, cur, prev, curName, prevName, title, controls
     <details className="glass-card p-5 text-xs leading-relaxed text-gray-600">
       <summary className="cursor-pointer font-semibold text-gray-800">ข้อควรรู้ของตัวเลขชุดนี้</summary>
       <ul className="mt-2 list-disc space-y-1 pl-5">
-        <li>ข้อมูลรายสินค้ามาจากตารางสินค้าในรูปรายงานรายวัน (ถึง 14 พ.ย. 2569) รายงานที่กรอกบนเว็บไม่ได้แยกสินค้า วันเหล่านั้นจึงไม่มีตัวเลขชุดสินค้า{missingProducts.length ? ` (ในช่วงนี้: ${missingProducts.map(shortDay).join(', ')})` : ''}</li>
+        <li>ข้อมูลรายสินค้ามาจากตารางสินค้าในรูปรายงานรายวัน รายงานที่กรอกบนเว็บอย่างเดียวไม่ได้แยกสินค้า ถ้ามีวันแบบนั้นจะไม่มีตัวเลขชุดสินค้า{missingProducts.length ? ` (ในช่วงนี้: ${missingProducts.map(shortDay).join(', ')})` : ''}</li>
         <li>“ชุดต่อออเดอร์” จะแสดงเฉพาะเมื่อทุกวันในช่วงมีข้อมูลสินค้า</li>
         <li>รูปวันที่ 7 ต.ค. ตารางสินค้า (11,040 บาท) ไม่ตรงกับยอดทีม (8,860 บาท) ถ้าช่วงที่เลือกรวมวันนั้น ยอดสินค้าจะมากกว่ายอดขาย 2,180 บาท</li>
         <li>ยอดขาย ออเดอร์ และการโทร มาจากตารางทีมในรูปรายงาน หรือจากที่กรอกบนเว็บ (ถ้ามี จะแทนที่ของรูป)</li>

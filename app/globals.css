@@ -93,13 +93,13 @@ tbody tr { transition: background 0.15s ease; }
 ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: #1B3A8C; }
 
-/* ── Cards (BizDrive) ── */
+/* ── Cards (BizDrive) ── การ์ดกรอบบาง 1px มุมโค้งเล็กน้อย (UX standard) */
 .card,
 .glass-card {
   background: #ffffff;
   border: 1px solid #DFE7F3;
-  border-radius: 14px;
-  box-shadow: 0 8px 20px rgba(16,38,95,0.08);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16,38,95,0.04);
 }
 
 .card-hover {
@@ -208,3 +208,220 @@ tbody tr { transition: background 0.15s ease; }
   50%       { box-shadow: 0 0 25px rgba(249,115,22,0.6); }
 }
 .animate-pulse-glow { animation: pulse-glow 2s infinite; }
+
+/* ============================================================
+   BizDrive UX standard — ชั้นสไตล์กลาง
+   ใช้เฉพาะสีจาก token ด้านบน (น้ำเงินหลัก #1B3A8C, พื้น #F4F8FF, เส้น #DFE7F3)
+   ============================================================ */
+
+/* เมนูหลัก (app/(dashboard)/layout.tsx) — มีไอคอนหน้าป้าย, เมนูที่เลือกใช้สีหลัก */
+.app-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: 8px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #DFE7F3;
+}
+.app-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #526071;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.app-nav-link:hover { background: #F4F8FF; color: #1B3A8C; }
+.app-nav-link[aria-current="page"] { background: #1B3A8C; color: #ffffff; }
+
+/* KPI card — การ์ดตัวเลขหลัก: ไอคอนในกรอบสีอ่อน + ตัวเลขเด่น */
+.kpi-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.kpi-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.kpi-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: #111827;
+}
+
+/* Pill tabs — แท็บแคปซูล เลือกแล้วใช้สีหลัก */
+.pill-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid #DFE7F3;
+  border-radius: 999px;
+}
+.pill-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: #526071;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.pill-tab:hover { background: #F4F8FF; color: #1B3A8C; }
+.pill-tab.is-active { background: #1B3A8C; color: #ffffff; }
+.pill-tab .dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+
+/* Compact table — แถวกระชับ หัวตารางชัด (ใส่ class tbl บน <table>) */
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; }
+.tbl th,
+.tbl td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #EEF2F8;
+  text-align: left;
+  vertical-align: middle;
+  line-height: 1.4;
+  font-size: 13px;
+}
+.tbl thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: #526071;
+  background: #F4F8FF;
+  border-top: 1px solid #DFE7F3;
+  border-bottom: 1px solid #DFE7F3;
+}
+.tbl tbody tr:last-child td { border-bottom: 0; }
+.tbl tbody tr:hover { background: #F7F9FD; }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* แถว/คอลัมน์ยอดรวม — พื้นเหลืองอ่อน ตัวหนา มีเส้นคั่นบน (ใส่ row-total บน <tr> หรือกล่อง · col-total บน <th>/<td> ช่องขวาสุด) */
+.row-total > td,
+.row-total > th,
+div.row-total { background: #FFF3C4; color: #111827; font-weight: 700; border-top: 2px solid #E0B12E; }
+.row-total + .row-total > td { border-top-width: 1px; }
+.tbl tbody tr.row-total:hover > td { background: #FFEBA3; }
+.tbl td.col-total { background: #FFF9E0; font-weight: 700; }
+.tbl thead th.col-total { background: #FFF3C4; color: #111827; }
+.tbl .row-total > td.col-total { background: #FFE68A; }
+
+/* Status badge — ป้ายสถานะ มีจุดสีและข้อความ (ไม่ใช้สีอย่างเดียว) */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.status-dot { width: 6px; height: 6px; border-radius: 999px; background: currentColor; flex-shrink: 0; }
+
+/* Page head — ชื่อหน้าอยู่ซ้าย ตัวกรองและปุ่มอยู่ขวา */
+.page-head { background: #ffffff; border-bottom: 1px solid #DFE7F3; }
+.page-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+}
+.page-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.page-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  background: #ffffff;
+  border: 1px solid #DFE7F3;
+  border-radius: 8px;
+  color: #374151;
+  font-size: 12px;
+}
+
+/* ปุ่มกลาง — ปุ่มหลักใช้สีน้ำเงินของแบรนด์ */
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  background: #ffffff;
+  border: 1px solid #DFE7F3;
+  border-radius: 8px;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.ui-btn:hover { border-color: #1B3A8C; color: #1B3A8C; }
+.ui-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ui-btn-primary { background: #1B3A8C; border-color: #1B3A8C; color: #ffffff; }
+.ui-btn-primary:hover { background: #2a52b8; border-color: #2a52b8; color: #ffffff; }
+
+/* ช่องค้นหา + แถบตัวกรองหน้าตาราง (ค้นหา/ตัวกรองอยู่ก่อนรายการ) */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #EEF2F8;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  min-width: 220px;
+  padding: 0 12px;
+  background: #ffffff;
+  border: 1px solid #DFE7F3;
+  border-radius: 8px;
+  color: #64748b;
+}
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 13px;
+  color: #111827;
+}
+.search-box:focus-within { border-color: #1B3A8C; box-shadow: 0 0 0 3px rgba(27,58,140,0.12); }
+
+/* แผงรายละเอียดข้างตาราง (เทียบข้อมูลแถวที่เลือก) */
+.side-panel {
+  background: #ffffff;
+  border: 1px solid #DFE7F3;
+  border-radius: 12px;
+  padding: 16px;
+}

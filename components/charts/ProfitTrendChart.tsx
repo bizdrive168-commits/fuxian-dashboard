@@ -6,7 +6,7 @@ interface Props {
   data: { date: string; gmv: number; netProfit: number; adSpend: number }[]
 }
 
-const tooltipStyle = { backgroundColor: '#1a1a1a', border: '1px solid #333', borderRadius: 8, color: '#fff', fontSize: 12 }
+const tooltipStyle = { backgroundColor: '#ffffff', border: '1px solid #DFE7F3', borderRadius: 8, color: '#111827', fontSize: 12 }
 
 export function ProfitTrendChart({ data }: Props) {
   // % ของ GMV รายวัน — วันที่ไม่มียอดขายหารไม่ได้ ปล่อยว่าง (เส้นขาดช่วง) ดีกว่าโชว์ 0% หลอกตา
@@ -28,15 +28,15 @@ export function ProfitTrendChart({ data }: Props) {
             <stop offset="95%" stopColor="#22c55e" stopOpacity={0} />
           </linearGradient>
         </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="#1e1e1e" />
-        <XAxis dataKey="date" tick={{ fill: '#555', fontSize: 11 }} axisLine={false} tickLine={false} />
-        <YAxis yAxisId="baht" tick={{ fill: '#555', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => formatCompact(v)} />
-        <YAxis yAxisId="pct" orientation="right" width={44} tick={{ fill: '#555', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `${v}%`} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#E6EDF7" />
+        <XAxis dataKey="date" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
+        <YAxis yAxisId="baht" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => formatCompact(v)} />
+        <YAxis yAxisId="pct" orientation="right" width={44} tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `${v}%`} />
         <Tooltip
           contentStyle={tooltipStyle}
           formatter={(v: any, name: any) => [String(name).includes('%') ? `${Number(v ?? 0).toFixed(1)}%` : `฿${formatCompact(Number(v ?? 0))}`, name] as [string, string]}
         />
-        <Legend wrapperStyle={{ fontSize: 12, color: '#666' }} />
+        <Legend wrapperStyle={{ fontSize: 12, color: '#526071' }} />
         <Area yAxisId="baht" type="monotone" dataKey="gmv" fill="url(#gmvGrad)" stroke="#EE4D2D" strokeWidth={2} dot={false} name="GMV" />
         <Area yAxisId="baht" type="monotone" dataKey="netProfit" fill="url(#profitGrad)" stroke="#22c55e" strokeWidth={2} dot={false} name="กำไรสุทธิ" />
         <Line yAxisId="baht" type="monotone" dataKey="adSpend" stroke="#3b82f6" strokeWidth={1.5} dot={false} strokeDasharray="4 3" name="Ad Spend" />

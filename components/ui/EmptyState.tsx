@@ -3,11 +3,11 @@ import Link from 'next/link'
 
 export function EmptyState({ message }: { message?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="w-16 h-16 rounded-2xl bg-[#EE4D2D]/10 flex items-center justify-center mb-4">
-        <Plug size={28} className="text-[#EE4D2D]" />
+    <div className="card flex flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="w-14 h-14 rounded-xl bg-[#EE4D2D]/10 flex items-center justify-center mb-4">
+        <Plug size={26} className="text-[#EE4D2D]" />
       </div>
-      <p className="text-gray-400 text-sm max-w-xs">
+      <p className="text-gray-500 text-sm max-w-xs">
         {message ?? 'ยังไม่มีข้อมูลจริง กรุณา'}
         {!message && (
           <>

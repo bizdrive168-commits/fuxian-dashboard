@@ -7,7 +7,7 @@ interface Props {
 }
 
 const DEFAULT_COLORS = ['#EE4D2D', '#FF7337', '#3b82f6', '#22c55e', '#a78bfa', '#eab308', '#f97316', '#06b6d4']
-const tooltipStyle = { backgroundColor: '#1a1a1a', border: '1px solid #333', borderRadius: 8, color: '#fff', fontSize: 12 }
+const tooltipStyle = { backgroundColor: '#ffffff', border: '1px solid #DFE7F3', borderRadius: 8, color: '#111827', fontSize: 12 }
 
 export function DonutChart({ data, colors = DEFAULT_COLORS }: Props) {
   return (
@@ -17,7 +17,7 @@ export function DonutChart({ data, colors = DEFAULT_COLORS }: Props) {
           {data.map((_, i) => <Cell key={i} fill={colors[i % colors.length]} />)}
         </Pie>
         <Tooltip contentStyle={tooltipStyle} />
-        <Legend wrapperStyle={{ fontSize: 12, color: '#666' }} />
+        <Legend wrapperStyle={{ fontSize: 12, color: '#526071' }} />
       </PieChart>
     </ResponsiveContainer>
   )

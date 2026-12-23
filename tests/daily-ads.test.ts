@@ -17,25 +17,25 @@ function fixture(): Grids {
   return grids
 }
 test('matches legacy MM-DD dates and ISO timestamps to the report year', () => {
-  assert.equal(metricDate('10-01', '2026-10'), '2026-10-01')
-  assert.equal(metricDate('2026-10-01T00:00:00Z', '2026-10'), '2026-10-01')
+  assert.equal(metricDate('12-01', '2026-12'), '2026-12-01')
+  assert.equal(metricDate('2026-12-01T00:00:00Z', '2026-12'), '2026-12-01')
 })
 test('sums six channels once, computes payment sales and ratios from raw inputs', () => {
   const r = parseDailyAds(fixture())
-  const s = summarize(r, '2026-10-01', '2026-10-31')
+  const s = summarize(r, '2026-12-01', '2026-12-31')
   assert.equal(s.sales, 1400)
   assert.equal(s.ads, 41)
   assert.equal(s.target, 2810000)
   assert.equal(r.rows.find(x => x.channel === 'Tiktok')?.cvr, .2)
   assert.equal(r.rows.find(x => x.channel === 'CRM')?.cvr, .1)
-  assert.equal(r.lastDate, '2026-10-01')
+  assert.equal(r.lastDate, '2026-12-01')
 })
 test('preserves blanks and zero and flags a missing Lazada order count', () => {
   const r = parseDailyAds(fixture())
   const lazada = r.rows.find(x => x.channel === 'Lazada')!
   assert.equal(lazada.orders, null)
   assert.ok(lazada.issues.includes('ยังไม่กรอกออเดอร์'))
-  assert.equal(r.rows.find(x => x.date === '2026-10-02')?.sales, null)
+  assert.equal(r.rows.find(x => x.date === '2026-12-02')?.sales, null)
   assert.equal(numeric(''), null)
   assert.equal(numeric(0), 0)
   assert.equal(numeric('1,230.50'), 1230.5)
@@ -43,12 +43,12 @@ test('preserves blanks and zero and flags a missing Lazada order count', () => {
 })
 test('filters periods and never treats future blank dates as zero-sale days', () => {
   const r = parseDailyAds(fixture())
-  const empty = summarize(r, '2026-10-02', '2026-10-31')
+  const empty = summarize(r, '2026-12-02', '2026-12-31')
   assert.deepEqual(empty.daily, [])
   assert.deepEqual(empty.issues, [])
 })
 test('cash uses payment fields, not marketplace sales, and includes LINE transfers', () => {
-  const s = summarize(parseDailyAds(fixture()), '2026-10-01', '2026-10-31')
+  const s = summarize(parseDailyAds(fixture()), '2026-12-01', '2026-12-31')
   assert.equal(s.cash.goship.amount, 300)
   assert.equal(s.cash.transfer, 150)
   assert.equal(s.cash.tiktok.days, 0)

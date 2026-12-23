@@ -1,7 +1,13 @@
+import { loadOmsDaily, OMS_SALES_FROM } from '@/lib/targets/store'
 import { NextRequest } from 'next/server'
 import { prisma } from '@/lib/db/prisma'
 import { parseDateRangeFromRequest } from '@/lib/utils/dateRange'
 import { calculateMetrics } from '@/lib/utils/calculateMetrics'
+
+function adsGmvOf(raw: string | null): number | null {
+  if (!raw) return null
+  try { const v = JSON.parse(raw)?.adsGmv; return typeof v === 'number' && Number.isFinite(v) ? v : null } catch { return null }
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -116,12 +122,29 @@ export async function GET(req: NextRequest) {
         roas: dayAdSpend > 0 ? parseFloat((m.gmv / dayAdSpend).toFixed(2)) : 0,
         impressions: m.impressions,
         clicks: m.clicks,
+        // ยอดขายที่เกิดจากโฆษณา (ตามที่แพลตฟอร์มแอดนับ) — null = ยังไม่มีข้อมูลของวันนั้น
+        adsGmv: adsGmvOf(m.rawDataJson),
       }
     })
+    // แท็บ "รวม" นับเฉพาะมาร์เก็ตเพลส แต่ตารางยอดขาย/แอดรายช่องโชว์ Facebook ด้วย → ส่งแยกไป ไม่ปนกับ KPI
+    const facebookDaily = (!platform || platform === 'all')
+      ? (await prisma.dailyMetric.findMany({ where: { date: { gte: from, lte: to }, platform: 'facebook' }, orderBy: { date: 'asc' } }))
+          .map(m => ({ date: m.date instanceof Date ? m.date.toISOString().slice(0, 10) : String(m.date).slice(0, 10), platform: 'facebook', gmv: m.gmv, adSpend: m.adSpend, orders: m.orders, adsGmv: adsGmvOf(m.rawDataJson) }))
+      : []
+    // ยอดขาย Facebook จริงมาจากระบบออเดอร์ (ตัวเดียวกับหน้า 🎯 เป้ายอดขาย) — daily_metrics ไม่มียอดเพจแล้ว
+    if (facebookDaily.length) {
+      const oms = await loadOmsDaily(fromKey, toKey)
+      if (oms.available) for (const r of facebookDaily) {
+        if (r.date < OMS_SALES_FROM) continue
+        const v = oms.values.get(`facebook:${r.date}`)
+        r.gmv = v?.sales ?? 0; r.orders = v?.orders ?? 0
+      }
+    }
 
     return Response.json({
       kpis,
       dailyData,
+      facebookDaily,
       // No daily product/campaign history exists. Never mix their cumulative totals into this period.
       campaigns: [],
       products: [],

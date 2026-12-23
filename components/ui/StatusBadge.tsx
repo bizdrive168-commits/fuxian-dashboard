@@ -27,9 +27,10 @@ export function StatusBadge({ status }: { status: string }) {
   const s = STATUS_MAP[status] ?? { label: status, color: '#374151', bg: '#f3f4f6' }
   return (
     <span
-      className="inline-block px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap"
-      style={{ color: s.color, background: s.bg }}
+      className="status-badge"
+      style={{ color: s.color, background: s.bg, borderColor: `${s.color}40` }}
     >
+      <span className="status-dot" aria-hidden="true" />
       {s.label}
     </span>
   )

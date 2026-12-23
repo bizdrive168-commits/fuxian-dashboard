@@ -1,7 +1,8 @@
 import { getSalesEmployee } from '@/lib/daily-ads/employee-session'
-import { savedAgentDays, saveAgentDay, missingTable } from '@/lib/crm/store'
-import { TARGET_ROW, validateTarget, type MonthTarget } from '@/lib/crm/target'
-import { PRODUCTS_ROW, baselineRows, mergeRows, reportDays, validateEntry, InputError, ConflictError, type SavedAgentDay } from '@/lib/crm/model'
+import { savedAgentDays, savedCampaigns, saveAgentDay, missingTable } from '@/lib/crm/store'
+import { TARGET_ROW, validateTarget } from '@/lib/crm/target'
+import { assemble } from '@/lib/crm/range'
+import { validateEntry, InputError, ConflictError, type SavedAgentDay } from '@/lib/crm/model'
 
 export const runtime = 'nodejs'
 export const maxDuration = 30
@@ -12,15 +13,11 @@ export async function GET() {
     if (!missingTable(e)) return Response.json({ error: 'โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่' }, { status: 503 })
     dbReady = false
   }
+  // ยอดแคมเปญเป็นส่วนเสริม: โหลดไม่ได้ก็ยังเปิดหน้า CRM ได้ (null = โหลดไม่สำเร็จ · [] = ยังไม่มีข้อมูล)
+  const campaigns = await savedCampaigns().catch(e => { console.error('crm campaigns failed', e); return null })
   const user = await getSalesEmployee().catch(() => null)
-  // แถว PRODUCTS_ROW = รายการสินค้าของวันที่น้องฟ้าใสอ่านจากรูป → วันนั้นใช้ข้อมูลจากรูปใหม่ทั้งวัน
-  const targets: MonthTarget[] = saved.filter(s => s.agent === TARGET_ROW).map(s => { const d = s.data as unknown as { team?: number | null; agents?: Record<string, number> }; return { month: s.date.slice(0, 7), team: d.team ?? null, agents: d.agents ?? {}, revision: s.revision, updatedAt: s.updatedAt, actor: s.actor } })
-  saved = saved.filter(s => s.agent !== TARGET_ROW)
-  const productDays = saved.filter(s => s.agent === PRODUCTS_ROW)
-  const fullDays = new Set(productDays.map(s => s.date))
-  const rows = mergeRows(baselineRows(), saved.filter(s => s.agent !== PRODUCTS_ROW), fullDays)
-  const products = productDays.flatMap(s => ((s.data as unknown as { products?: { code: string | null; name: string; sales: number }[] }).products ?? []).map(p => [s.date, p.code ?? `NEW:${p.name}`, p.sales] as [string, string, number]))
-  return Response.json({ rows, days: reportDays(rows), products, productDates: [...fullDays], targets, dbReady, user: user ? { name: user.name, email: user.email } : null }, { headers: { 'Cache-Control': 'private, no-store' } })
+  const { rows, days, products, productDates, targets, ranges } = assemble(saved)
+  return Response.json({ rows, days, products, productDates, targets, ranges, campaigns, dbReady, user: user ? { name: user.name, email: user.email } : null }, { headers: { 'Cache-Control': 'private, no-store' } })
 }
 
 export async function POST(req: Request) {

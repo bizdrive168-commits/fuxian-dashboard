@@ -64,11 +64,21 @@ export async function POST(req: NextRequest) {
       // เช่น หน้าโฆษณาล่มแต่ยอดขายดึงได้ ถ้าปล่อยให้ push adSpend=0 ทับ ค่าแอดที่เคยถูกต้องจะหายทั้งเดือน
       const keep: string[] = Array.isArray(preserve) ? preserve : []
       const previous = new Map<string, any>()
-      if (keep.length > 0) {
+      // ยอดขายจากแอด (adsGmv) เก็บใน rawDataJson — รอบไหนดึงฝั่งแอดไม่ได้ (null) ให้คงค่าเดิมของวันนั้น
+      const needPrev = keep.length > 0 || data.some((d: any) => typeof d?.adsGmv !== 'number')
+      if (needPrev) {
         const old = await db.dailyMetric.findMany({ where: { platform } })
         for (const o of old as any[]) {
           previous.set(new Date(o.date).toISOString().slice(0, 10), o)
         }
+      }
+      const adsJson = (d: any): string | null => {
+        const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : null
+        let adsGmv = num(d.adsGmv), adsOrders = num(d.adsOrders)
+        if (adsGmv === null) {
+          try { const prev = JSON.parse(previous.get(String(d.date).slice(0, 10))?.rawDataJson ?? 'null'); adsGmv = num(prev?.adsGmv); adsOrders = num(prev?.adsOrders) } catch { /* ไม่มีค่าเดิม */ }
+        }
+        return adsGmv === null ? null : JSON.stringify({ adsGmv, adsOrders })
       }
       const kept = (d: any, field: string, incoming: number) => {
         if (!keep.includes(field) || incoming) return incoming
@@ -107,6 +117,7 @@ export async function POST(req: NextRequest) {
           ctr: d.ctr ?? 0,
           roas: d.roas ?? 0,
           averageOrderValue: (d.orders ?? 0) > 0 ? (d.gmv ?? 0) / d.orders : 0,
+          rawDataJson: adsJson(d),
         })),
       })
       saved = data.length

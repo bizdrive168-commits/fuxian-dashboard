@@ -2,9 +2,12 @@
 // เรียกจาก line-group-bot (Railway) ด้วย Authorization: Bearer CRM_INGEST_SECRET
 // body: { messageId }  (บอทส่งแค่ id ข้อความรูป ฝั่งนี้ดึงรูปจาก LINE เอง)  หรือ { imageBase64, mimeType }  · ใส่ groupId / senderName ได้
 import { timingSafeEqual } from 'node:crypto'
-import { readAndCheck, toDay } from '@/lib/crm/ingest'
-import { saveReportDay, missingTable } from '@/lib/crm/store'
+import { readAndCheck, toDay, toRange } from '@/lib/crm/ingest'
+import { saveCampaignMonth, savedAgentDays, saveRangeReport, saveReportDay, missingTable } from '@/lib/crm/store'
 import { agentLabel, CENTER } from '@/lib/crm/model'
+import { campaignReply } from '@/lib/crm/campaign'
+import { assemble, checkRange, rangeMatches, rangeReply } from '@/lib/crm/range'
+import { productData } from '@/lib/crm/compare'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -50,13 +53,35 @@ export async function POST(req: Request) {
     const r = read.report
     // รูปอื่น ๆ ที่ไม่ใช่รายงาน (รูปสินค้า สลิป ฯลฯ) → เงียบ ไม่ตอบในกลุ่ม
     if (r.type === 'other') return Response.json({ status: 'ignored', reason: 'not a report', replyText: null })
-    if (r.type === 'summary') return Response.json({ status: 'summary', replyText: 'ℹ️ รูปนี้เป็นรายงานสรุปยอดหลายวัน ไม่ได้บันทึกลง CRM\nส่งรูปรายงานรายวัน (ตาราง Fuxian Team) ได้เลย น้องฟ้าใสจะลงให้อัตโนมัติ' })
+    // ไม่มีช่วงวันที่บนหัวรูป = ไม่ใช่รูปสรุปของทีม (เช่น แคปหน้าเว็บ) → เงียบ
+    if (r.type === 'summary' && (!r.from || !r.to)) return Response.json({ status: 'ignored', reason: 'no date range', replyText: null })
+    if (r.type === 'summary' && read.blocking.length) {
+      return Response.json({ status: 'rejected', from: r.from, to: r.to, blocking: read.blocking, warnings: read.warnings, model: read.model,
+        replyText: `⚠️ อ่านรูปสรุปยอดขายไม่ครบ ยังไม่ได้เทียบกับ CRM\n${read.blocking.slice(0, 4).map(x => `• ${x}`).join('\n')}\nกรุณาส่งรูปที่ชัดกว่านี้` })
+    }
+    if (r.type === 'campaign' && read.blocking.length) {
+      return Response.json({ status: 'rejected', month: r.month, blocking: read.blocking, warnings: read.warnings, model: read.model,
+        replyText: `⚠️ อ่านรูปยอดแคมเปญไม่ครบ ยังไม่ได้บันทึก\n${read.blocking.slice(0, 4).map(x => `• ${x}`).join('\n')}\nกรุณาส่งรูปที่ชัดกว่านี้` })
+    }
     if (read.blocking.length) {
       return Response.json({ status: 'rejected', date: r.date, blocking: read.blocking, warnings: read.warnings, model: read.model,
         replyText: `⚠️ อ่านรูปรายงาน${r.date ? ` ${thaiDate(r.date)}` : ''} แล้วตัวเลขไม่ลงตัว ยังไม่ได้บันทึก\n${read.blocking.slice(0, 4).map(x => `• ${x}`).join('\n')}\nกรุณาส่งรูปที่ชัดกว่านี้ หรือกรอกเองในหน้า CRM` })
     }
-    const day = toDay(r)
     const actor = `น้องฟ้าใส (LINE${body.senderName ? ` · ${String(body.senderName).slice(0, 40)}` : ''})`
+    // รูปสรุปหลายวัน: เก็บไว้เทียบ ไม่นำไปบวกกับยอดรายวัน
+    if (r.type === 'summary') {
+      const range = toRange(r), result = await saveRangeReport(range, body.messageId ? String(body.messageId) : null, actor)
+      if (result !== 'saved') return Response.json({ status: 'ignored', reason: result, from: range.from, to: range.to, replyText: null })
+      const crm = assemble(await savedAgentDays()), c = checkRange(range, crm.rows, crm.days, productData(crm.products, crm.productDates))
+      return Response.json({ status: 'compared', from: range.from, to: range.to, match: rangeMatches(c), image: c.image, crm: c.crm, diff: c.diff, missing: c.missing, warnings: read.warnings, model: read.model, replyText: rangeReply(c, read.warnings) })
+    }
+    if (r.type === 'campaign') {
+      const saved = await saveCampaignMonth({ month: r.month!, campaigns: r.campaigns, grandTotal: r.grandTotal, messageId: body.messageId ? String(body.messageId) : null }, actor)
+      // รูปเดิมที่เคยบันทึกแล้ว (LINE ส่งซ้ำ) หรือรูปเก่ากว่าที่มีอยู่ → เงียบ ไม่ตอบซ้ำในกลุ่ม
+      if (saved.result !== 'saved') return Response.json({ status: 'ignored', reason: saved.result, month: r.month, replyText: null })
+      return Response.json({ status: 'saved', month: r.month, replaced: saved.replaced, warnings: read.warnings, model: read.model, replyText: campaignReply({ month: r.month!, campaigns: r.campaigns, grandTotal: r.grandTotal }, read.warnings) })
+    }
+    const day = toDay(r)
     const saved = await saveReportDay(day, actor)
     const g = r.grand!
     const people = day.entries.map(e => `${e.agent === CENTER ? 'ศูนย์' : agentLabel(e.agent)} ${baht(e.data.sales)}`).join(' · ')

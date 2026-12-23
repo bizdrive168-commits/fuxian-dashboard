@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { sheetPlan, type SheetJob } from '../lib/daily-ads/sheet-plan'
 import { verifySheetRetry } from '../lib/daily-ads/sheet-sync'
-const job = (channel: string, data: Record<string, unknown> = {}): SheetJob => ({kind:'entry',key:`2026-10-15:${channel}`,month:'2026-10',revision:1,actor:'Employee',data:{date:'2026-10-15',channel,...data}})
+const job = (channel: string, data: Record<string, unknown> = {}): SheetJob => ({kind:'entry',key:`2026-12-15:${channel}`,month:'2026-12',revision:1,actor:'Employee',data:{date:'2026-12-15',channel,...data}})
 test('writes raw inputs to the dated channel row and preserves calculated sales columns',()=>{
  const cells=sheetPlan(job('Facebook',{ads:0,transfer:100,cod:200,newMessages:4,oldMessages:6,visitors:99,note:'=literal'}))
  assert.ok(cells.every(c=>c.row===16&&c.sheet==='Facebook'))

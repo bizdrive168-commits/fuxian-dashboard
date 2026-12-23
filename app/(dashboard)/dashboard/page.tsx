@@ -87,6 +87,8 @@ export default function DashboardPage() {
 
   const kpis = data?.coverage?.hasData ? data.kpis : null
   const daily = data?.dailyData ?? []
+  // ยอดขายจากแอด (ตามที่ระบบแอดของแต่ละแพลตฟอร์มนับ) — วันไหนยังไม่มีข้อมูล (null) ไม่นับ
+  const adsSales = (daily as any[]).reduce((s: any, d: any) => ({ gmv: s.gmv + (d.adsGmv ?? 0), known: s.known + (d.adsGmv == null ? 0 : 1), days: s.days + 1 }), { gmv: 0, known: 0, days: 0 })
 
   // คำนวณ profit จาก totals — % ค่าธรรมเนียมตามช่องทางที่เลือก (Lazada มีชุดของตัวเอง)
   const feeRates = feeRatesFor(platform)
@@ -136,7 +138,8 @@ export default function DashboardPage() {
         <Link href="/targets" className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"><span className="font-semibold">🎯 เป้ายอดขาย · ยอดรวมทุกช่องทางเทียบเป้า</span><span>ตั้งเป้า / ดูรายวัน · สัปดาห์ · เดือน →</span></Link>
         <Link href="/daily-sales" className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900"><span className="font-semibold">บันทึกยอดขายประจำวัน · 6 ช่องทาง</span><span>กรอกข้อมูล / ดูรายงาน →</span></Link>
         {/* Channel selector — Marketplace (มีค่าแพลตฟอร์ม) อยู่ก้อนเดียว, Facebook แยก (มีแต่ค่าแอด) */}
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="pill-tabs">
           {([
             { key: 'all', label: 'รวมมาร์เก็ตเพลส', color: '#1B3A8C' },
             { key: 'shopee', label: 'Shopee', color: '#EE4D2D' },
@@ -146,32 +149,25 @@ export default function DashboardPage() {
             <button
               key={ch.key}
               onClick={() => setPlatform(ch.key)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition border ${
-                platform === ch.key
-                  ? 'text-white border-transparent'
-                  : 'text-gray-500 border-gray-200 bg-white hover:border-gray-300'
-              }`}
-              style={platform === ch.key ? { background: ch.color } : undefined}
+              className={`pill-tab ${platform === ch.key ? 'is-active' : ''}`}
             >
+              <span className="dot" style={{ background: ch.color }} aria-hidden="true" />
               {ch.label}
             </button>
           ))}
 
           {/* เส้นคั่น — Facebook คิดต้นทุนคนละสูตร (ไม่มีค่าคอมฯ/ค่าธุรกรรม มีแต่ค่าแอด) */}
-          <span className="w-px h-6 bg-gray-300 mx-1.5 hidden sm:block" />
+          <span className="w-px h-5 bg-gray-300 mx-1 hidden sm:block" />
           <button
             onClick={() => setPlatform('facebook')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition border ${
-              platform === 'facebook'
-                ? 'text-white border-transparent'
-                : 'text-gray-500 border-gray-200 bg-white hover:border-gray-300'
-            }`}
-            style={platform === 'facebook' ? { background: '#1877F2' } : undefined}
+            className={`pill-tab ${platform === 'facebook' ? 'is-active' : ''}`}
           >
+            <span className="dot" style={{ background: '#1877F2' }} aria-hidden="true" />
             Facebook
           </button>
+          </div>
           {platform === 'all' && (
-            <span className="text-[10px] text-gray-400 ml-1">รวม Shopee · Lazada · TikTok (ไม่รวม Facebook)</span>
+            <span className="text-[11px] text-gray-500">รวม Shopee · Lazada · TikTok (ไม่รวม Facebook)</span>
           )}
         </div>
 
@@ -228,10 +224,10 @@ export default function DashboardPage() {
         {daily.some((d: any) => d.gmv > 0 && d.adSpend === 0) && <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">บางวันมียอดขายแต่ยังไม่มีค่าโฆษณา กรุณาตรวจสถานะซิงค์ก่อนใช้กำไรประมาณการ</div>}
         {platform === 'all' && data?.period?.from && <AllChannelsStrip from={data.period.from} to={data.period.to} marketplaceGmv={kpis ? kpis.gmv : null} />}
         {/* KPI Cards — 6 ตัวหลัก ไม่ซ้ำ */}
-        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
           <KpiCard
             period={scopeLabel}
-            title={platform === 'all' ? 'GMV มาร์เก็ตเพลส (ก่อนหักยกเลิก)' : 'GMV รวม (ก่อนหักยกเลิก)'}
+            title={platform === 'all' ? 'ยอดขายทั้งร้าน · มาร์เก็ตเพลส (ก่อนหักยกเลิก)' : 'ยอดขายทั้งร้าน (ก่อนหักยกเลิก)'}
             value={kpis ? formatCurrency(kpis.gmv) : '—'}
             icon={ShoppingBag}
             color="#1B3A8C"
@@ -241,6 +237,16 @@ export default function DashboardPage() {
                 ? `หักยกเลิก/คืนเงิน ${formatCurrency(data.cancellations.refund)} (${formatNumber(data.cancellations.cases)} เคส) → สุทธิ ${formatCurrency(kpis.netSales)}`
                 : 'ยังไม่มียอดยกเลิก/คืนเงินในช่วงนี้'
             }
+          />
+          <KpiCard
+            period={scopeLabel}
+            title="ยอดขายจากแอด"
+            value={adsSales.known ? formatCurrency(adsSales.gmv) : '—'}
+            icon={Megaphone}
+            color="#7C3AED"
+            subtitle={adsSales.known && kpis
+              ? `${kpis.gmv > 0 ? (adsSales.gmv / kpis.gmv * 100).toFixed(0) : 0}% ของยอดทั้งร้าน · ROAS แอด ${kpis.adSpend > 0 ? (adsSales.gmv / kpis.adSpend).toFixed(2) : '—'}x${adsSales.known < adsSales.days ? ` · มีข้อมูล ${adsSales.known}/${adsSales.days} วัน` : ''}`
+              : 'ยังไม่มีข้อมูล (รอซิงก์รอบถัดไป)'}
           />
           <KpiCard
             period={scopeLabel}
@@ -465,7 +471,7 @@ export default function DashboardPage() {
         <CancellationPanel key={refreshVersion} platform={platform} />
 
         {/* วิเคราะห์โฆษณา — เทียบ 3 ช่องทาง */}
-        <AdAnalysis daily={daily} period={scopeLabel} loading={loading} platform={platform} />
+        <AdAnalysis daily={daily} facebookDaily={data?.facebookDaily ?? []} period={scopeLabel} loading={loading} platform={platform} />
         </>
         )}
       </div>

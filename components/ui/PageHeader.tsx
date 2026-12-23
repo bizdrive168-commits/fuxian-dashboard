@@ -41,8 +41,8 @@ export function PageHeader({
   }
 
   return (
-    <div className="border-b border-[#DFE7F3] bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+    <div className="page-head">
+      <div className="page-head-row">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-lg font-bold text-gray-900">{title}</h1>
@@ -55,13 +55,13 @@ export function PageHeader({
           {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
+        <div className="page-filters">
+          <div className="page-filter">
             <CalendarDays size={13} className="text-gray-400" />
             <select
               value={dateRange}
               onChange={e => handleSelectChange(e.target.value)}
-              className="bg-white border border-[#DFE7F3] text-gray-700 text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:border-[#1B3A8C]"
+              className="bg-transparent text-gray-700 text-xs focus:outline-none"
             >
               {(Object.entries(DATE_RANGE_LABELS) as [DateRangeKey, string][]).map(([k, v]) => (
                 <option key={k} value={k}>{v}</option>
@@ -70,12 +70,12 @@ export function PageHeader({
           </div>
 
           {onExport && (
-            <button onClick={onExport} className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-[#DFE7F3] rounded-lg text-gray-500 text-xs hover:text-[#1B3A8C] hover:border-[#1B3A8C] transition-colors">
+            <button onClick={onExport} className="ui-btn">
               <Download size={13} /> Export
             </button>
           )}
           {onRefresh && (
-            <button onClick={onRefresh} disabled={loading} className="flex items-center gap-1.5 px-3 py-1.5 bg-[#1B3A8C]/10 border border-[#1B3A8C]/20 rounded-lg text-[#1B3A8C] text-xs hover:bg-[#1B3A8C]/20 transition-colors disabled:opacity-50">
+            <button onClick={onRefresh} disabled={loading} className="ui-btn ui-btn-primary">
               <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
               {loading ? 'กำลังโหลด...' : 'รีเฟรช'}
             </button>

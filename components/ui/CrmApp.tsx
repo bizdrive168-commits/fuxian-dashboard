@@ -7,9 +7,16 @@ import { CENTER, CENTER_LABEL, agentLabel, byAgent, byDay, byMonth, formatTalkTi
 import { Week, Comparison } from './CrmWeek'
 import { TargetPanel } from './CrmTarget'
 import type { MonthTarget } from '@/lib/crm/target'
+import { FocusPanel } from './CrmFocus'
+import { CampaignPanel } from './CrmCampaign'
+import { ToneDaysBar } from './CrmToneDays'
+import { RangePanel } from './CrmRange'
+import type { RangeReport } from '@/lib/crm/range'
+import type { CampaignMonth } from '@/lib/crm/campaign'
+import { salesTone, TONE_STYLE } from '@/lib/crm/focus'
 import { makePeriod, previousPeriod, productData, type Period, type ProductData, type ProductRow } from '@/lib/crm/compare'
 
-interface Data { rows: AgentDay[]; days: string[]; dbReady: boolean; products?: ProductRow[]; productDates?: string[]; targets?: MonthTarget[]; user: { name: string; email?: string } | null }
+interface Data { rows: AgentDay[]; days: string[]; dbReady: boolean; products?: ProductRow[]; productDates?: string[]; targets?: MonthTarget[]; campaigns?: CampaignMonth[] | null; ranges?: RangeReport[]; user: { name: string; email?: string } | null }
 type Tab = 'overview' | 'agents' | 'entry'
 // ลิงก์เก่า #daily / #week → เปิดภาพรวมแล้วเลื่อนไปส่วนนั้น (แท็บเดิมย้ายมารวมในภาพรวมแล้ว)
 const OLD_TABS: Record<string, string> = { daily: 'ov-trend', week: 'ov-compare' }
@@ -92,7 +99,7 @@ export function CrmApp() {
     <header className="border-b border-gray-200 bg-white px-5 py-5 sm:px-8">
       <div className="text-xs tracking-wider font-semibold text-blue-700">TELESALES CRM · FUXIAN TEAM</div>
       <h1 className="text-2xl font-bold mt-1">CRM ทีมเทเลเซลล์</h1>
-      <p className="text-sm text-gray-500 mt-2 max-w-3xl">ติดตามผลงานทีมโทรขาย: โทรไปกี่สาย ลูกค้ารับกี่สาย ปิดการขายได้กี่ออเดอร์ และยอดเงินเท่าไร แยกตามพนักงานและรายวัน ข้อมูล ก.ย.–14 พ.ย. 2569 อ่านจากรูปรายงานในโฟลเดอร์ “ภาพรายงาน” วันต่อไปกรอกในแท็บ “บันทึกรายงาน”</p>
+      <p className="text-sm text-gray-500 mt-2 max-w-3xl">ติดตามผลงานทีมโทรขาย: โทรไปกี่สาย ลูกค้ารับกี่สาย ปิดการขายได้กี่ออเดอร์ และยอดเงินเท่าไร แยกตามพนักงานและรายวัน{data?.days.length ? ` · ข้อมูล ${dayName(data.days[0])} – ${dayName(data.days.at(-1)!)}` : ''} · น้องฟ้าใสลงจากรูปรายงานในกลุ่ม LINE ให้อัตโนมัติ หรือกรอกเองในแท็บ “บันทึกรายงาน”</p>
     </header>
 
     <div className="p-4 sm:p-6 max-w-[1400px] mx-auto space-y-5">
@@ -148,7 +155,7 @@ function TrendPanel({ data, rows, days, month, months, activeMonths, periodLabel
     const keys = [...new Set(days.map(weekStart))]
     return keys.map(k => { const ds = days.filter(d => weekStart(d) === k), rs = rows.filter(r => weekStart(r.date) === k), end = addDays(k, 6); return { key: k, from: ds[0], to: ds.at(-1)!, label: `${shortDay(k)}–${shortDay(end)}`, ...totals(rs, ds) } })
   }, [rows, days])
-  const chartData = grain === 'day' ? byDay(rows, days).map(d => ({ key: d.date, label: dayName(d.date), sales: d.sales, orders: d.orders, calls: d.calls, answered: d.answered, center: d.centerSales, color: color(d.date) }))
+  const chartData = grain === 'day' ? byDay(rows, days).map(d => ({ key: d.date, label: dayName(d.date), sales: d.sales, orders: d.orders, calls: d.calls, answered: d.answered, center: d.centerSales, color: TONE_STYLE[salesTone(d.sales)].bar }))
     : grain === 'week' ? weeks.map(w => ({ key: w.key, label: `สัปดาห์ ${w.label}`, sales: w.sales, orders: w.orders, calls: w.calls, answered: w.answered, center: w.centerSales, color: color(w.key) }))
     : shown.map(m => ({ key: m.month, label: monthName(m.month, true), sales: m.sales, orders: m.orders, calls: m.calls, answered: m.answered, center: m.centerSales, color: color(m.month + '-01') }))
   const avg = chartData.length ? chartData.reduce((s, d) => s + d.sales, 0) / chartData.length : null
@@ -156,7 +163,7 @@ function TrendPanel({ data, rows, days, month, months, activeMonths, periodLabel
     <section className="glass-card p-5 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="font-semibold">ยอดขายตามช่วงเวลา · {periodLabel}</h2>
         <div role="radiogroup" aria-label="ดูเป็น" className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5 text-sm">{([['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน']] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={grain === v} onClick={() => setGrain(v)} className={`rounded-md px-3 py-1.5 ${grain === v ? 'bg-blue-700 text-white' : 'text-gray-600 hover:text-blue-700'}`}>{l}</button>)}</div></div>
-      <Explain>แท่งหนึ่งแท่ง = ยอดขาย 1 {unit} สีบอกเดือน เส้นประ = ค่าเฉลี่ยต่อ{unit} แท่งที่สูงกว่าเส้นคือ{unit}ที่ขายได้ดีกว่าปกติ ชี้หรือแตะที่แท่งเพื่อดูรายละเอียด · ตัวกรองวันที่ด้านบนใช้กับกราฟและตารางนี้</Explain>
+      <Explain>แท่งหนึ่งแท่ง = ยอดขาย 1 {unit} {grain === 'day' ? 'สีบอกระดับยอด (เขียว/เหลือง/แดง)' : 'สีบอกเดือน'} เส้นประ = ค่าเฉลี่ยต่อ{unit} แท่งที่สูงกว่าเส้นคือ{unit}ที่ขายได้ดีกว่าปกติ ชี้หรือแตะที่แท่งเพื่อดูรายละเอียด · ตัวกรองวันที่ด้านบนใช้กับกราฟและตารางนี้</Explain>
       <div className="h-72" role="img" aria-label={`กราฟแท่งยอดขาย${unit === 'วัน' ? 'รายวัน' : unit === 'สัปดาห์' ? 'รายสัปดาห์' : 'รายเดือน'}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
@@ -173,14 +180,15 @@ function TrendPanel({ data, rows, days, month, months, activeMonths, periodLabel
           </BarChart>
         </ResponsiveContainer>
       </div>
-      {activeMonths.length > 1 && <div className="flex flex-wrap gap-4 text-xs text-gray-500">{months.filter(m => activeMonths.includes(m)).map(m => [m, months.indexOf(m)] as const).map(([m, i]) => <span key={m} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: MONTH_COLORS[i % MONTH_COLORS.length] }} />{monthName(m, true)}</span>)}</div>}
+      {grain === 'day' && <ToneLegend />}
+      {grain !== 'day' && activeMonths.length > 1 && <div className="flex flex-wrap gap-4 text-xs text-gray-500">{months.filter(m => activeMonths.includes(m)).map(m => [m, months.indexOf(m)] as const).map(([m, i]) => <span key={m} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: MONTH_COLORS[i % MONTH_COLORS.length] }} />{monthName(m, true)}</span>)}</div>}
     </section>
 
     {grain === 'day' && <Daily rows={rows} days={days} periodLabel={periodLabel} onEdit={onEdit} />}
     {grain === 'week' && <section className="glass-card p-5 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2"><h2 className="font-semibold">ตารางรายสัปดาห์ · {periodLabel}</h2><ExportButton rows={rows} name={periodLabel.replace(/\s+/g, '')} /></div>
       <Explain>สัปดาห์นับ จันทร์–อาทิตย์ · สัปดาห์ล่าสุดอยู่บนสุด · สัปดาห์แรกและสุดท้ายอาจไม่ครบ 6 วันทำงาน ให้ดู “เฉลี่ยต่อวัน” ประกอบ</Explain>
-      <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+      <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
         <thead><tr className="text-left text-xs text-gray-500">{['สัปดาห์', 'วันที่มีรายงาน', 'ยอดขาย', 'เฉลี่ยต่อวัน', 'ออเดอร์', 'โทรออก', 'รับสาย %', 'ปิดการขาย %', 'เฉลี่ย/ออเดอร์', 'จากศูนย์'].map((h, i) => <th key={h} className={`py-2 px-2 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
         <tbody>{[...weeks].reverse().map((w, i, arr) => { const prev = arr[i + 1]; return <tr key={w.key}>
           <td className="py-2.5 px-2 font-medium">{w.label}</td><td className="px-2 text-right">{w.days}</td><td className="px-2 text-right font-medium">{baht(w.sales)}</td>
@@ -193,7 +201,7 @@ function TrendPanel({ data, rows, days, month, months, activeMonths, periodLabel
     {shown.length > 0 && <section className="glass-card p-5 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2"><h2 className="font-semibold">ตารางรายเดือน</h2><ExportButton rows={rows} name={periodLabel.replace(/\s+/g, '')} /></div>
       <Explain>{month === 'custom' && 'ตารางนี้แสดงยอดทั้งเดือน ไม่ใช่เฉพาะวันที่เลือก · '}เดือนที่ข้อมูลยังไม่ครบเดือนจะมียอดรวมน้อยกว่า ให้ดูคอลัมน์ “เฉลี่ยต่อวัน” เพื่อเทียบกันอย่างยุติธรรม · คอลัมน์สุดท้ายเทียบกับยอดในรูปรายงานสรุปของเดือนนั้น</Explain>
-      <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+      <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
         <thead><tr className="text-left text-xs text-gray-500 border-b">{['เดือน', 'วันที่มีรายงาน', 'ยอดขาย', 'เฉลี่ยต่อวัน', 'ออเดอร์', 'โทรออก', 'รับสาย', 'ปิดการขาย', 'เฉลี่ย/ออเดอร์', 'ยอดในรายงานสรุป'].map((h, i) => <th key={h} className={`py-2 px-2 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
         <tbody>{shown.map(m => {
           const off = OFFICIAL_MONTH_TOTALS.find(o => o.month === m.month), inRange = off ? data.rows.filter(r => r.date >= off.from && r.date <= off.to).reduce((x, r) => x + r.sales, 0) : 0, diff = off ? off.sales - inRange : null, partial = !!off && data.days.some(d => d.startsWith(m.month) && d > off.to)
@@ -286,12 +294,12 @@ function TierHeader({ tier }: { tier: number }) {
 /** เลขลำดับมุมซ้ายบนของแต่ละส่วน (อ่านจาก data-no) */
 const RANKED = 'relative before:absolute before:-left-2 before:-top-2 before:z-[1] before:grid before:h-6 before:w-6 before:place-items-center before:rounded-full before:bg-gray-900 before:text-[11px] before:font-bold before:text-white before:content-[attr(data-no)] before:shadow'
 /** ตกแต่งตารางทั้งหน้า: หัวตารางมีพื้น แถวสลับสี ชี้แล้วไฮไลต์ ตัวเลขชิดขวาอ่านง่าย */
-const TABLE_STYLE = '[&_table]:border-separate [&_table]:border-spacing-0 [&_thead_th]:bg-slate-50 [&_thead_th]:text-slate-600 [&_thead_th]:border-b [&_thead_th]:border-slate-200 [&_thead_th:first-child]:rounded-l-lg [&_thead_th:last-child]:rounded-r-lg [&_tbody_tr:nth-child(even)>td]:bg-slate-50/60 [&_tbody_tr:hover>td]:bg-blue-50/60 [&_tbody_td]:transition-colors'
+const TABLE_STYLE = '[&_table]:border-separate [&_table]:border-spacing-0 [&_thead_th]:bg-slate-50 [&_thead_th]:text-slate-600 [&_thead_th]:border-b [&_thead_th]:border-slate-200 [&_thead_th:first-child]:rounded-l-lg [&_thead_th:last-child]:rounded-r-lg [&_tbody_tr:nth-child(even):not(.focus-row)>td]:bg-slate-50/60 [&_tbody_tr:hover>td]:bg-blue-50/60 [&_tbody_td]:transition-colors'
 
 function Overview({ data, rows, days, month, months, activeMonths, periodLabel, cur, prev, curName, prevName, endAt, pdata, onEdit, onSaved }: { data: Data; rows: AgentDay[]; days: string[]; month: string; months: string[]; activeMonths: string[]; periodLabel: string; cur: Period; prev: Period; curName: string; prevName: string; endAt: string; pdata: ProductData; onEdit: () => void; onSaved: () => void }) {
   const focus = activeMonths.at(-1) ?? months.at(-1) ?? ''
   // ลำดับความสำคัญ: 4 กลุ่ม (tier) ตามความถี่ที่ควรดู
-  const jump: [string, string, number][] = [['ov-target', 'เป้า & คาดการณ์', 0], ['ov-compare', 'เปรียบเทียบผลงาน', 0], ['ov-trend', 'ยอดตามช่วงเวลา', 1], ['ov-check', 'ตรวจออเดอร์', 3]]
+  const jump: [string, string, number][] = [['ov-target', 'เป้า & คาดการณ์', 0], ['ov-campaign', 'ยอดตามแคมเปญ', 0], ['ov-range', 'เทียบกับรูปสรุป', 0], ['ov-compare', 'เปรียบเทียบผลงาน', 0], ['ov-focus', 'โปรที่เน้นขาย', 0], ['ov-trend', 'ยอดตามช่วงเวลา', 1], ['ov-check', 'ตรวจออเดอร์', 3]]
   const no = (id: string) => jump.findIndex(j => j[0] === id) + 1
   return <div className={`space-y-5 ${TABLE_STYLE}`}>
     <nav aria-label="ไปยังส่วนต่างๆ ของภาพรวม" className="sticky top-0 z-10 -mx-1 flex gap-2 overflow-x-auto bg-white/90 px-1 py-2 backdrop-blur">
@@ -300,10 +308,16 @@ function Overview({ data, rows, days, month, months, activeMonths, periodLabel, 
     <TierHeader tier={0} />
     <div id="ov-target" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-target')}><TargetPanel rows={data.rows} days={data.days} month={focus} targets={data.targets ?? []} user={data.user} dbReady={data.dbReady} onSaved={onSaved} /></div>
 
+    <div id="ov-campaign" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-campaign')}><CampaignPanel campaigns={data.campaigns} month={month === 'all' ? today().slice(0, 7) : focus} currentMonth={today().slice(0, 7)} /></div>
+
+    <div id="ov-range" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-range')}><RangePanel ranges={data.ranges ?? []} rows={data.rows} days={data.days} pdata={pdata} /></div>
+
     <div id="ov-compare" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-compare')}><ComparePanel data={data} months={months} pdata={pdata} focus={focus} endAt={endAt} cur={cur} prev={prev} curName={curName} prevName={prevName} periodLabel={periodLabel} filtered={month !== 'all'} /></div>
 
+    <div id="ov-focus" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-focus')}><FocusPanel cur={cur} prev={prev} curName={curName} prevName={prevName} pdata={pdata} /></div>
+
     <TierHeader tier={1} />
-    <div id="ov-trend" className={`scroll-mt-14 space-y-5 ${RANKED}`} data-no={no('ov-trend')}><TrendPanel data={data} rows={rows} days={days} month={month} months={months} activeMonths={activeMonths} periodLabel={periodLabel} onEdit={onEdit} /></div>
+    <div id="ov-trend" className={`scroll-mt-14 space-y-5 ${RANKED}`} data-no={no('ov-trend')}><ToneDaysBar rows={data.rows} days={data.days} months={months} month={focus} currentMonth={today().slice(0, 7)} /><TrendPanel data={data} rows={rows} days={days} month={month} months={months} activeMonths={activeMonths} periodLabel={periodLabel} onEdit={onEdit} /></div>
 
     <TierHeader tier={3} />
     <div id="ov-check" className={`scroll-mt-14 ${RANKED}`} data-no={no('ov-check')}><IntegrityCheck rows={rows} days={days} pdata={pdata} /></div>
@@ -373,7 +387,7 @@ function IntegrityCheck({ rows, days, pdata }: { rows: AgentDay[]; days: string[
       {bad.length > 0 && <span className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900 ring-1 ring-amber-200">⚠️ ไม่ตรง <b>{bad.length}</b> วัน</span>}
       {noProd.length > 0 && <span className="rounded-lg bg-gray-50 px-3 py-2 text-gray-600 ring-1 ring-gray-200">ไม่มีตารางสินค้า {noProd.length} วัน</span>}
     </div>
-    {bad.length > 0 && <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+    {bad.length > 0 && <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
       <thead><tr className="text-left text-xs text-gray-500 border-b">{['วันที่', 'ยอดตารางทีม', 'ยอดตารางสินค้า', 'ต่างกัน', 'ข้อสังเกต'].map((h, i) => <th key={h} className={`py-2 px-2 font-medium ${i && i < 4 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
       <tbody>{bad.map(x => <tr key={x.d} className="border-b border-gray-100"><td className="py-2 px-2 font-medium">{dayName(x.d)}</td><td className="px-2 text-right">{baht(x.team)}</td><td className="px-2 text-right">{baht(x.p!)}</td><td className="px-2 text-right text-amber-800 font-semibold">{x.diff! > 0 ? '+' : ''}{baht(x.diff)}</td>
         <td className="px-2 text-xs text-gray-600 whitespace-normal">{x.d === '2026-10-07' ? 'รายงานสรุปเดือน ต.ค. นับยอดนี้ตามตารางสินค้า (11,040) แสดงว่าตารางทีมน่าจะขาด มิลติออยล์ P3 2 ชุด (2,180 บาท) ที่ยังไม่ได้ระบุพนักงาน' : 'ให้ทีมเช็กออเดอร์วันนี้ในระบบหลังบ้าน'}</td></tr>)}</tbody>
@@ -416,7 +430,7 @@ function AgentTrend({ rows }: { rows: AgentDay[] }) {
   return <section className="glass-card p-5 space-y-3">
     <h2 className="font-semibold">Agent Performance Trend · เทรนด์ผลงานรายคน (รายเดือน)</h2>
     <Explain>▲ ▼ เทียบกับเดือนก่อนของคนเดียวกัน · ยอด/วัน = ยอดขาย ÷ วันทำงาน · เวลาคุย/ออเดอร์ = ใช้เวลาคุยกี่นาทีต่อ 1 ออเดอร์ (ยิ่งน้อยยิ่งมีประสิทธิภาพ) · เดือนล่าสุดอาจยังไม่ครบเดือน</Explain>
-    <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+    <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
       <thead><tr className="text-left text-xs text-gray-500 border-b">{['พนักงาน', 'เดือน', 'ยอดขาย', 'ยอด/วัน', 'ออเดอร์', 'รับสาย %', 'ปิดการขาย % (Conversion)', 'ยอด/ออเดอร์ (AOV)', 'เวลาคุย/ออเดอร์'].map((h, i) => <th key={h} className={`py-2 px-2 font-medium ${i > 1 ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
       <tbody>{people.map(p => months.map((m, i) => {
         const rs = rows.filter(r => r.agent === p && r.date.startsWith(m)); if (!rs.length) return null
@@ -459,7 +473,7 @@ function Agents({ rows, periodLabel }: { rows: AgentDay[]; periodLabel: string }
     <section className="glass-card p-5 space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-2"><h2 className="font-semibold">ตารางเทียบพนักงาน · {periodLabel}</h2><ExportButton rows={rows} name={periodLabel.replace(/\s+/g, '')} /></div>
       <Explain>สีเขียว = ดีกว่าค่าเฉลี่ยของพนักงานทุกคน สีแดง = ต่ำกว่า (รับสายเฉลี่ย {pct(avg.answerRate)} · ปิดการขายเฉลี่ย {pct(avg.agentConv)}) · ตัวเลขรวมทุกวันที่พนักงานมีชื่อในรายงาน</Explain>
-      <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+      <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
         <thead><tr className="text-left text-xs text-gray-500 border-b">{['พนักงาน', 'วันทำงาน', 'โทรออก', 'รับสาย', 'รับสาย %', 'เวลาคุย/วัน', 'ออเดอร์', 'ปิดการขาย %', 'ยอดขาย (บาท)', 'สัดส่วนยอด'].map((h, i) => <th key={h} className={`py-2 px-2 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
         <tbody>{list.map(a => <tr key={a.agent} className="border-b border-gray-100">
           <td className="py-2.5 px-2 font-medium">{a.label}</td><td className="px-2 text-right">{a.workDays}</td>
@@ -476,23 +490,28 @@ function Agents({ rows, periodLabel }: { rows: AgentDay[]; periodLabel: string }
   </div>
 }
 
+function ToneLegend() {
+  return <div className="flex flex-wrap gap-4 text-xs text-gray-600">สียอดขายรายวัน:{(['good', 'mid', 'low'] as const).map(t => <span key={t} className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: TONE_STYLE[t].bar }} />{TONE_STYLE[t].label}</span>)}</div>
+}
+
 function Daily({ rows, days, periodLabel, onEdit }: { rows: AgentDay[]; days: string[]; periodLabel: string; onEdit: () => void }) {
   const [open, setOpen] = useState<string | null>(null)
   const list = byDay(rows, days).reverse()
   return <section className="glass-card p-5 space-y-3">
     <div className="flex flex-wrap justify-between gap-3 items-start"><h2 className="font-semibold">รายงานรายวัน · {periodLabel}</h2><div className="flex flex-wrap gap-2"><ExportButton rows={rows} name={periodLabel.replace(/\s+/g, '')} /><button onClick={onEdit} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800">+ บันทึกรายงานวันใหม่</button></div></div>
+    <ToneLegend />
     <Explain>วันล่าสุดอยู่บนสุด กดที่แถวเพื่อดูตัวเลขแยกรายพนักงาน · ป้าย “กรอกบนเว็บ” คือรายงานที่บันทึกผ่านหน้านี้ ซึ่งแทนที่ข้อมูลจากรูป</Explain>
-    <div className="overflow-x-auto"><table className="w-full text-sm whitespace-nowrap tabular-nums">
+    <div className="overflow-x-auto"><table className="tbl w-full text-sm whitespace-nowrap tabular-nums">
       <thead><tr className="text-left text-xs text-gray-500 border-b">{['วันที่', 'โทรออก', 'รับสาย %', 'ออเดอร์', 'ปิดการขาย %', 'ยอดขาย (บาท)', 'จากศูนย์', 'ที่มา'].map((h, i) => <th key={h} className={`py-2 px-2 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
       <tbody>{list.map(d => {
         const isOpen = open === d.date, src: AgentDay['source'] = d.agents.some(a => a.source === 'web') ? 'web' : d.agents.some(a => a.source === 'bot') ? 'bot' : 'image'
         return [<tr key={d.date} className="border-b border-gray-100 cursor-pointer hover:bg-blue-50/40" onClick={() => setOpen(isOpen ? null : d.date)}>
           <td className="py-2.5 px-2 font-medium"><button className="inline-flex items-center gap-1" aria-expanded={isOpen}>{isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}{dayName(d.date)}</button></td>
           <td className="px-2 text-right">{num(d.calls)}</td><td className="px-2 text-right">{pct(d.answerRate)}</td><td className="px-2 text-right">{num(d.orders)}</td><td className="px-2 text-right">{pct(d.conv)}</td>
-          <td className="px-2 text-right font-medium">{baht(d.sales)}</td><td className="px-2 text-right text-gray-500">{d.centerSales ? baht(d.centerSales) : '–'}</td>
+          <td className="px-2 text-right font-semibold"><span className={`inline-block min-w-[72px] rounded-md px-2 py-0.5 ${d.agents.length ? TONE_STYLE[salesTone(d.sales)].cell : ''}`}>{baht(d.sales)}</span></td><td className="px-2 text-right text-gray-500">{d.centerSales ? baht(d.centerSales) : '–'}</td>
           <td className="px-2 text-right">{d.agents.length ? <SourceBadge source={src} /> : <span className="text-xs text-gray-400">ไม่มีข้อมูล</span>}</td>
         </tr>, isOpen && <tr key={d.date + 'x'} className="bg-gray-50/70"><td colSpan={8} className="px-4 py-3">
-          <table className="w-full text-xs tabular-nums"><thead><tr className="text-gray-500 text-left">{['พนักงาน', 'โทรรวม', 'รับสาย', 'ไม่รับสาย', 'เวลาคุย', 'ออเดอร์', 'ยอดขาย', 'ที่มา'].map((h, i) => <th key={h} className={`py-1 px-2 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
+          <table className="tbl w-full text-xs tabular-nums"><thead><tr className="text-gray-500 text-left">{['พนักงาน', 'โทรรวม', 'รับสาย', 'ไม่รับสาย', 'เวลาคุย', 'ออเดอร์', 'ยอดขาย', 'ที่มา'].map((h, i) => <th key={h} className={`py-1 px-2 font-medium ${i ? 'text-right' : ''}`}>{h}</th>)}</tr></thead>
             <tbody>{d.agents.map(a => <tr key={a.agent} className="border-t border-gray-200"><td className="py-1.5 px-2">{agentLabel(a.agent)}{a.note && <span className="block text-gray-400">{a.note}</span>}</td><td className="px-2 text-right">{num(a.calls)}</td><td className="px-2 text-right">{num(a.answered)}</td><td className="px-2 text-right">{num(a.missed)}</td><td className="px-2 text-right">{formatTalkTime(a.talkSeconds)}</td><td className="px-2 text-right">{a.orders}</td><td className="px-2 text-right">{baht(a.sales)}</td><td className="px-2 text-right"><SourceBadge source={a.source} />{a.actor && <span className="block text-gray-400 mt-0.5">{a.actor.replace(/\s*\(.*\)$/, '')}</span>}</td></tr>)}</tbody>
           </table>
         </td></tr>]

@@ -1,6 +1,8 @@
 // เทียบ 7 วันล่าสุดกับ 7 วันก่อนหน้า (นับตามวันปฏิทิน) — ทั้งตัวเลขทีม พนักงาน และรายสินค้าตามรหัส
 import { totals, byAgent, byDay, type AgentDay } from './model'
 import { PRODUCTS, DAY_PRODUCTS, type ProductInfo } from './products'
+import { productCode } from './ingest'
+import { promoPriceOf } from './promos'
 
 export const addDays = (d: string, n: number) => { if (!d) return d; const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10) }
 export const dateRange = (from: string, to: string) => { const out: string[] = []; if (!from || !to) return out; for (let d = from; d <= to; d = addDays(d, 1)) out.push(d); return out }
@@ -29,7 +31,7 @@ export function previousPeriod(p: Period, allDays: string[]): Period {
 export interface ProductStat extends ProductInfo { units: number; sales: number; daysSold: number; byDate: Record<string, { units: number; sales: number }> }
 const INFO = new Map(PRODUCTS.map(p => [p.code, p]))
 /** สินค้าที่ยังไม่มีในรายการรหัส (บอทอ่านเจอชื่อใหม่) → นับ 1 ชุดต่อวัน ราคาต่อชุดไม่ทราบ */
-const infoOf = (code: string): ProductInfo => INFO.get(code) ?? { code, name: code.replace(/^NEW:/, ''), short: code.replace(/^NEW:/, ''), family: 'อื่นๆ (ยังไม่มีรหัส)', unitPrice: 0 }
+const infoOf = (code: string): ProductInfo => INFO.get(code) ?? { code, name: code.replace(/^NEW:/, ''), short: code.replace(/^NEW:/, ''), family: 'อื่นๆ (ยังไม่มีรหัส)', unitPrice: promoPriceOf(code.replace(/^NEW:/, '')) }
 
 /** [date, code, sales] */
 export type ProductRow = [string, string, number]
@@ -38,7 +40,9 @@ export interface ProductData { rows: ProductRow[]; days: Set<string> }
 export function productData(extra: ProductRow[] = [], extraDates: string[] = []): ProductData {
   const over = new Set(extraDates)
   const base = DAY_PRODUCTS.filter(r => !over.has(r[0]))
-  return { rows: [...base, ...extra], days: new Set([...base.map(r => r[0]), ...extraDates]) }
+  // ชื่อที่บอทอ่านเพี้ยน (เช่น "ฟุเซียนโคควิเห็น ... P2") → ถ้าจับคู่กับรหัสเดิมได้ ใช้รหัสเดิม
+  const fixed = extra.map(([d, code, s]): ProductRow => code.startsWith('NEW:') ? [d, productCode(code.slice(4), s) ?? code, s] : [d, code, s])
+  return { rows: [...base, ...fixed], days: new Set([...base.map(r => r[0]), ...extraDates]) }
 }
 export const BASE_PRODUCTS = productData()
 

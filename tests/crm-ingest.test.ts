@@ -31,7 +31,8 @@ test('ingest: numbers that do not add up are blocked, product mismatch only warn
   const c = check(products, '2026-11-17')
   assert.equal(c.blocking.length, 0)
   assert.match(c.warnings.join(), /ไม่ตรงกับยอดทีม/)
-  assert.deepEqual(check(normalize({ type: 'summary' }), '2026-11-17').blocking, ['ไม่ใช่รูปรายงานรายวัน'])
+  assert.ok(check(normalize({ type: 'summary' }), '2026-11-17').blocking.length)
+  assert.deepEqual(check(normalize({ type: 'other' }), '2026-11-17').blocking, ['ไม่ใช่รูปรายงานรายวัน'])
 })
 
 test('ingest: center row and unknown products', () => {

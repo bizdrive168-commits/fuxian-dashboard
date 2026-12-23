@@ -8,17 +8,17 @@ interface Props {
   yFormatter?: (v: number) => string
 }
 
-const tooltipStyle = { backgroundColor: '#1a1a1a', border: '1px solid #333', borderRadius: 8, color: '#fff', fontSize: 12 }
+const tooltipStyle = { backgroundColor: '#ffffff', border: '1px solid #DFE7F3', borderRadius: 8, color: '#111827', fontSize: 12 }
 
 export function MultiLineChart({ data, lines, yFormatter }: Props) {
   return (
     <ResponsiveContainer width="100%" height={230}>
       <ReLineChart data={data} margin={{ top: 5, right: 10, bottom: 5, left: 0 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#222" />
-        <XAxis dataKey="date" tick={{ fill: '#666', fontSize: 11 }} axisLine={false} tickLine={false} />
-        <YAxis tick={{ fill: '#666', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={yFormatter ?? (v => formatCompact(v))} />
+        <CartesianGrid strokeDasharray="3 3" stroke="#E6EDF7" />
+        <XAxis dataKey="date" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
+        <YAxis tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={yFormatter ?? (v => formatCompact(v))} />
         <Tooltip contentStyle={tooltipStyle} />
-        <Legend wrapperStyle={{ fontSize: 12, color: '#666' }} />
+        <Legend wrapperStyle={{ fontSize: 12, color: '#526071' }} />
         {lines.map(l => (
           <Line key={l.key} type="monotone" dataKey={l.key} stroke={l.color} strokeWidth={2} dot={false} name={l.label} />
         ))}

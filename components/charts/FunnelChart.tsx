@@ -20,10 +20,10 @@ export function ConversionFunnel({ steps }: { steps: FunnelStep[] }) {
               <span className="text-gray-400">{step.label}</span>
               <div className="flex items-center gap-2">
                 {convRate && <span className="text-gray-600">→ {convRate}%</span>}
-                <span className="text-white font-medium">{formatNumber(step.value)}</span>
+                <span className="text-gray-900 font-medium">{formatNumber(step.value)}</span>
               </div>
             </div>
-            <div className="h-6 bg-[#222] rounded-md overflow-hidden">
+            <div className="h-6 bg-[#EEF2F8] rounded-md overflow-hidden">
               <div
                 className="h-full rounded-md flex items-center px-2 transition-all duration-500"
                 style={{ width: `${pct}%`, background: step.color, minWidth: '40px' }}

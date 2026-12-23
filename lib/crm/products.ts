@@ -17,6 +17,10 @@ export const PRODUCTS: ProductInfo[] = [
   { code: '3305010200035', name: "Fuxian Garlic Plus 10 caps 8 แถม 8", short: "Garlic Plus 8 แถม 8", family: "Garlic Plus", unitPrice: 1990 },
   { code: '3305010200042', name: "Fuxian Garlic Plus 10 caps 10 แถม 10", short: "Garlic Plus 10 แถม 10", family: "Garlic Plus", unitPrice: 2450 },
   { code: '3305010200059', name: "Fuxian B-Balance Complex 10 caps 2 แถม 2", short: "B-Balance 2 แถม 2", family: "B-Balance Complex", unitPrice: 550 },
+  // รหัสจากรูปสรุป "รายงานยอดขาย 1-12/12/69"
+  { code: '3305010200141', name: "ฟูเซียน มิลติออยล์ โฮลิสติก30 เม็ด P7", short: "มิลติออยล์ P7", family: "มิลติออยล์ โฮลิสติก", unitPrice: 2370 },
+  { code: '3305010200189', name: "ฟูเซียน โคคิวเท็น ซิกเนเจอร์ 10X 30 เม็ด P3", short: "โคคิวเท็น P3", family: "โคคิวเท็น ซิกเนเจอร์", unitPrice: 1990 },
+  { code: '3305010200073', name: "Fuxian B-Balance Complex 10 caps 6 แถม 6", short: "B-Balance 6 แถม 6", family: "B-Balance Complex", unitPrice: 1490 },
 ]
 /** [date, code, sales] */
 export type DayProductRow = [string, string, number]

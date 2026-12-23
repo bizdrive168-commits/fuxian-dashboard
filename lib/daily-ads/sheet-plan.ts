@@ -20,7 +20,7 @@ export function sheetPlan(job: SheetJob): SheetCell[] {
     return cells
   }
   const date = String(job.data.date), day = Number(date.slice(-2)), row = day + 1
-  if (!/^2026-10-(0[1-9]|[12]\d|3[01])$/.test(date)) throw new Error('วันที่ไม่ตรงกับชีตปลายทาง')
+  if (date.slice(0, 7) !== REPORT_MONTH || !/^\d{4}-\d{2}-(0[1-9]|[12]\d|3[01])$/.test(date)) throw new Error('วันที่ไม่ตรงกับชีตปลายทาง')
   if (job.kind === 'receipt') {
     for (const [field, column] of Object.entries({ goship: 5, tiktok: 8, shopee: 11, lazada: 14, returned: 4 })) cells.push({ sheet: 'CODรับจริง', row, column, value: job.data[field] as number | null, ...(field === 'tiktok' ? { totalTiktok: true } : {}) })
     return cells

@@ -18,8 +18,8 @@ export function DailyAdsPanel({ refreshVersion = 0, reportData }: { refreshVersi
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const [tab, setTab] = useState<Tab>('overview')
-  const [from, setFrom] = useState('2026-10-01')
-  const [to, setTo] = useState('2026-10-31')
+  const [from, setFrom] = useState('2026-12-01')
+  const [to, setTo] = useState('2026-12-31')
   const [metrics, setMetrics] = useState<Metric[] | null>(null)
   const [compareError, setCompareError] = useState('')
   useEffect(() => {
@@ -32,7 +32,7 @@ export function DailyAdsPanel({ refreshVersion = 0, reportData }: { refreshVersi
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [version, refreshVersion, reportData])
-  const month = reportData?.month ?? '2026-10'
+  const month = reportData?.month ?? report?.month ?? '2026-12'
   const lastDay = `${month}-${monthDays(month)}`
   useEffect(() => { setFrom(`${month}-01`); setTo(`${month}-${monthDays(month)}`) }, [month])
   const validRange = from >= `${month}-01` && to <= lastDay && from <= to

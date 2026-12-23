@@ -1,6 +1,6 @@
 // BizDrive Daily Sales — fixed-sheet, signed, revision-aware write bridge.
-var TARGET_SHEET = '1xm3-iZeG5EFJUv4vmXR3kpy8I-rQa-VBfp3aOplow5k';
-var TARGET_MONTH = '2026-10';
+var TARGET_SHEET = '1wa2Cz2-89jM5XdIVZneKGjG_VxrKsnTUBWGa-1oftP8';
+var TARGET_MONTH = '2026-12';
 var RETRY_URL = 'https://fuxian-dashboard-delta.vercel.app/api/daily-sales/sheet-sync';
 var HEADERS = {
   Facebook: {2:'Ads spent',3:'Conversion value',5:'โอน',6:'COD',7:'Real sale',8:'จำนวนออเดอร์',11:'New Message',12:'Old Message',13:'All messages',17:''},
@@ -33,7 +33,7 @@ function writeJob_(job) {
   if(['entry','receipt','settings'].indexOf(job.kind)<0||!Number.isSafeInteger(job.revision)||job.revision<0||!Array.isArray(job.cells)||job.cells.length<1||job.cells.length>20) throw Error('รูปแบบรายการไม่ถูกต้อง');
   var date=String(job.data.date||''), day=Number(date.slice(-2)), channel=job.data.channel;
   var expectedKey=job.kind==='settings'?job.month:job.kind==='receipt'?date:date+':'+channel;
-  if(job.key!==expectedKey||(job.kind!=='settings'&&!/^2026-10-(0[1-9]|[12]\d|3[01])$/.test(date))) throw Error('วันที่หรือช่องทางไม่ถูกต้อง');
+  if(job.key!==expectedKey||(job.kind!=='settings'&&(date.slice(0,7)!==TARGET_MONTH||!/^\d{4}-\d{2}-(0[1-9]|[12]\d|3[01])$/.test(date)))) throw Error('วันที่หรือช่องทางไม่ถูกต้อง');
   var props=PropertiesService.getScriptProperties(), revKey='REV:'+job.kind+':'+job.key, saved=props.getProperty(revKey);
   var result={ok:true,key:job.key,kind:job.kind,revision:job.revision,spreadsheetId:TARGET_SHEET};
   if(saved!==null&&Number(saved)>=job.revision) { result.revision=Number(saved); result.duplicate=true; return result; }

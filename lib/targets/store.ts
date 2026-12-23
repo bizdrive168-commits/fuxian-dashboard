@@ -54,6 +54,8 @@ export async function saveMonthTarget(month: string, target: MonthTarget | null,
 }
 
 const SYNCED: TargetChannel[] = ['shopee', 'lazada', 'tiktok']
+/** ช่องที่ยอดขาย = ยอดก่อนหักตามหลังร้านตรง ๆ ไม่ลบยอดยกเลิก/คืนเงิน (Shopee ตั้งแต่ 29 พ.ย. 69 · TikTok + Lazada ตั้งแต่ 4 ธ.ค. 69) */
+export const NO_CANCEL_DEDUCT: TargetChannel[] = ['shopee', 'lazada', 'tiktok']
 
 // ── ออเดอร์เพจ FB / LINE จากระบบออเดอร์ (fuxian-orders) ───────────────────────
 // แอดมินโพสต์สรุปออเดอร์ในกลุ่ม Telegram → บอทบันทึกลง oms_orders พร้อมระบุว่าเป็น facebook หรือ line
@@ -88,6 +90,8 @@ export function crmDaily(rows: { date: string; sales: number | null; orders: num
 }
 
 export interface OmsDaily { available: boolean; error?: string; values: Map<string, { sales: number; orders: number }> }
+/** มาร์เก็ตเพลสจากระบบออเดอร์: + เวลารอบดึงออเดอร์ที่สำเร็จล่าสุดของแต่ละช่อง (ISO) */
+export interface MarketOmsDaily extends OmsDaily { lastOk: Map<string, string> }
 
 export async function loadOmsDaily(from: string, to: string): Promise<OmsDaily> {
   const values = new Map<string, { sales: number; orders: number }>()
@@ -105,6 +109,45 @@ export async function loadOmsDaily(from: string, to: string): Promise<OmsDaily> 
   } catch (e) {
     // view ยังไม่ถูกสร้าง/ยังไม่ได้ให้สิทธิ์ → ถอยไปใช้หน้าบันทึกยอดขายเหมือนเดิม และบอกบนหน้าเว็บ
     return { available: false, error: e instanceof Error ? e.message : String(e), values }
+  }
+}
+
+// ── มาร์เก็ตเพลส (Shopee / TikTok / Lazada) จากระบบออเดอร์ ─────────────────────
+/** 13 ธ.ค. 69 เจ้าของเลือก "ยอดที่ลูกค้าจ่ายจริง" ทุกช่อง (แทนคำสั่ง 29 พ.ย. / 4 ธ.ค. ที่ให้ตรงหลังร้าน):
+ *  ยอดหลังร้านเป็นราคาก่อนส่วนลดและรวมออเดอร์ที่ยกเลิกทีหลัง (Shopee 12 ธ.ค. หน้าร้าน 42,690 vs จ่ายจริง 23,711)
+ *  → ตั้งแต่ MARKET_OMS_FROM ใช้ระบบออเดอร์ ไม่นับ ยกเลิก / ยังไม่จ่าย · ก่อนหน้านั้นหรืออ่านระบบออเดอร์ไม่ได้ = ยอดหลังร้านเดิม */
+export const MARKET_OMS_FROM = '2026-10-01'
+/** 13 ธ.ค. 69 เย็น เจ้าของเห็นตารางเทียบแล้วสั่ง "เอาก่อนหักนั่นแหละ" → ยอดหลักของมาร์เก็ตเพลสกลับไปใช้ยอดหลังร้าน (ก่อนหัก)
+ *  ยอดจ่ายจริงจากระบบออเดอร์ยังส่งไปใน row.paid ไว้ทำตารางเทียบ ก่อนหัก/หลังหัก/หักไป (สรุปเช้าในกลุ่ม) · true = กลับไปใช้ยอดจ่ายจริงเป็นยอดหลัก */
+export const MARKET_MAIN_PAID = false
+export const MARKET_OMS_EXCLUDED_STATUSES = ['cancelled', 'unpaid', 'draft']
+
+export async function loadMarketOmsDaily(from: string, to: string): Promise<MarketOmsDaily> {
+  const values = new Map<string, { sales: number; orders: number }>()
+  const lastOk = new Map<string, string>()
+  if (to < MARKET_OMS_FROM) return { available: true, values, lastOk }
+  try {
+    // 13 ธ.ค. 69: ความสดของข้อมูล = รอบดึงออเดอร์ที่สำเร็จล่าสุด (เดิมดูวันล่าสุดใน daily_metrics ซึ่งซิงก์แยก
+    // → Shopee ล็อกอินหลุด 12 ธ.ค. บ่าย ถึง 13 ธ.ค. บ่าย ยอดขาดแต่ไม่มีคำเตือนทั้งในหน้าเป้าและสรุปเช้าในกลุ่ม)
+    const runs = await getCommercePool().query(
+      `SELECT platform, last_ok FROM commerce.dashboard_oms_sync_status
+        WHERE tenant = $1 AND platform = ANY($2)`,
+      [OMS_TENANT, SYNCED],
+    )
+    for (const r of runs.rows) if (r.last_ok) lastOk.set(r.platform, new Date(r.last_ok).toISOString())
+  } catch (e) { console.error('targets: อ่านรอบดึงออเดอร์มาร์เก็ตเพลสไม่ได้', e) }
+  try {
+    const { rows } = await getCommercePool().query(
+      `SELECT day::text AS day, platform, sum(orders)::int AS orders, sum(total)::float8 AS total
+         FROM commerce.dashboard_oms_daily_sales
+        WHERE tenant = $1 AND platform = ANY($2) AND NOT (status = ANY($3)) AND day BETWEEN $4 AND $5
+        GROUP BY 1, 2`,
+      [OMS_TENANT, SYNCED, MARKET_OMS_EXCLUDED_STATUSES, [from, MARKET_OMS_FROM].sort()[1], to],
+    )
+    for (const r of rows) values.set(`${r.platform}:${String(r.day).slice(0, 10)}`, { sales: Number(r.total) || 0, orders: Number(r.orders) || 0 })
+    return { available: true, values, lastOk }
+  } catch (e) {
+    return { available: false, error: e instanceof Error ? e.message : String(e), values, lastOk }
   }
 }
 
@@ -133,7 +176,8 @@ export function pickOwnChannel(input: {
  *  deducted = false → ยังไม่ได้หัก (ไม่มีข้อมูลยกเลิกของช่องนั้น)
  *  amount = null    → ไม่มีข้อมูลยกเลิกของช่องนี้ (CRM หรือแหล่งข้อมูลอ่านไม่ได้)
  *  dataFrom         → วันแรกที่มีข้อมูลยกเลิก ถ้าหลังวันเริ่มของช่วง แปลว่ายอดยกเลิกอาจไม่ครบทั้งช่วง */
-export interface ChannelCancel { amount: number | null; cases: number | null; deducted: boolean; dataFrom: string | null }
+/** exempt = true → มีข้อมูลยกเลิก แต่เจ้าของสั่งไม่หักออกจากยอดขาย (Shopee ใช้ยอดตาม Seller Centre ตรง ๆ ตั้งแต่ 29 พ.ย. 69) */
+export interface ChannelCancel { amount: number | null; cases: number | null; deducted: boolean; dataFrom: string | null; exempt?: boolean }
 
 export function sumCancelSnapshot(snapshotJson: unknown, from: string, to: string): { amount: number; cases: number; dataFrom: string | null; byDay: Map<string, number> } | null {
   if (typeof snapshotJson !== 'string') return null
@@ -162,7 +206,10 @@ export async function loadCancellations(from: string, to: string): Promise<{ tot
     const s = sumCancelSnapshot(snaps[i]?.syncStatus, from, to)
     if (!s) return
     // หักออกจากยอดรายวันใน loadTargetData แล้ว → ยอดที่แสดงของมาร์เก็ตเพลสเป็นยอดหลังหักเหมือน Facebook / LINE
-    out[p] = { amount: s.amount, cases: s.cases, dataFrom: s.dataFrom, deducted: true }
+    // Shopee ไม่หักออกจากยอดรายวัน (ดู loadTargetData) → ยอดที่แสดงคือยอดก่อนหัก ไม่ต้องบวกยกเลิกกลับ
+    // 4 ธ.ค. 69 เจ้าของสั่ง: ยอดขายทุกมาร์เก็ตเพลสในหน้าเป้า = ยอดก่อนหักตามหลังร้านตรง ๆ (TikTok = ช่อง GMV ของ Compass, Lazada = Business Advisor)
+    // → ไม่หักยกเลิกทั้ง 3 ช่อง (เดิมยกเว้นแค่ Shopee) · ยอดยกเลิกยังส่งไปโชว์เป็นข้อมูลประกอบ แต่ไม่ลบออกจากยอดขาย
+    out[p] = NO_CANCEL_DEDUCT.includes(p) ? { amount: s.amount, cases: s.cases, dataFrom: s.dataFrom, deducted: false, exempt: true } : { amount: s.amount, cases: s.cases, dataFrom: s.dataFrom, deducted: true }
     for (const [date, v] of s.byDay) marketDaily.set(`${p}:${date}`, v)
   })
   if (to >= OMS_SALES_FROM) {
@@ -178,9 +225,24 @@ export async function loadCancellations(from: string, to: string): Promise<{ tot
       for (const r of rows) if (out[r.platform as TargetChannel]) out[r.platform as TargetChannel] = { amount: Number(r.total) || 0, cases: Number(r.orders) || 0, deducted: true, dataFrom: OMS_SALES_FROM }
     } catch (e) { console.error('targets: อ่านยอดยกเลิกจากระบบออเดอร์ไม่ได้', e) }
   }
+  // 13 ธ.ค. 69: มาร์เก็ตเพลสใช้ยอดระบบออเดอร์ (ไม่นับยกเลิก) → ยอดยกเลิกที่โชว์ = ยกเลิกในระบบออเดอร์ และ "หักแล้ว"
+  if (MARKET_MAIN_PAID && to >= MARKET_OMS_FROM) {
+    try {
+      const { rows } = await getCommercePool().query(
+        `SELECT platform, sum(orders)::int AS orders, sum(total)::float8 AS total
+           FROM commerce.dashboard_oms_daily_sales
+          WHERE tenant = $1 AND platform = ANY($2) AND status = 'cancelled' AND day BETWEEN $3 AND $4
+          GROUP BY 1`,
+        [OMS_TENANT, SYNCED, [from, MARKET_OMS_FROM].sort()[1], to],
+      )
+      for (const ch of SYNCED) out[ch] = { amount: 0, cases: 0, deducted: true, dataFrom: MARKET_OMS_FROM }
+      for (const r of rows) if (SYNCED.includes(r.platform as TargetChannel)) out[r.platform as TargetChannel] = { amount: Number(r.total) || 0, cases: Number(r.orders) || 0, deducted: true, dataFrom: MARKET_OMS_FROM }
+    } catch (e) { console.error('targets: อ่านยอดยกเลิกมาร์เก็ตเพลสจากระบบออเดอร์ไม่ได้', e) }
+  }
   return { totals: out, marketDaily }
 }
 
+const addDayKey = (day: string, n: number) => new Date(Date.parse(day + 'T00:00:00Z') + n * 86400_000).toISOString().slice(0, 10)
 const dayKey = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d)).slice(0, 10)
 
 export interface TargetData {
@@ -199,7 +261,7 @@ export interface TargetData {
  *  - LINE / CRM: หน้าบันทึกยอดขายรายวันเท่านั้น */
 export async function loadTargetData(from: string, to: string, config: TargetConfig): Promise<TargetData> {
   const months = monthsBetween(from, to)
-  const [metrics, reports, lastSyncRows, latestRows, oms, cancellations] = await Promise.all([
+  const [metrics, reports, lastSyncRows, latestRows, oms, cancellations, marketOms] = await Promise.all([
     prisma.dailyMetric.findMany({
       where: { date: { gte: new Date(from + 'T00:00:00.000Z'), lte: new Date(to + 'T23:59:59.999Z') }, platform: { in: [...SYNCED, 'facebook'] } },
       orderBy: { date: 'asc' },
@@ -210,6 +272,7 @@ export async function loadTargetData(from: string, to: string, config: TargetCon
     Promise.all(SYNCED.map(p => prisma.dailyMetric.findFirst({ where: { platform: p }, orderBy: { date: 'desc' } }))),
     loadOmsDaily(from, to),
     loadCancellations(from, to),
+    loadMarketOmsDaily(from, to),
   ])
   const crm = await loadCrmDaily(from, to)
   const today = thaiNow().today
@@ -241,11 +304,16 @@ export async function loadTargetData(from: string, to: string, config: TargetCon
   const rows: DayRow[] = dateRange(from, to).map(date => {
     const actual: DayRow['actual'] = {}, orders: DayRow['orders'] = {}
     for (const ch of CHANNEL_KEYS) {
-      if (SYNCED.includes(ch)) {
+      if (SYNCED.includes(ch) && MARKET_MAIN_PAID && marketOms.available && date >= MARKET_OMS_FROM && date <= today) {
+        // 13 ธ.ค. 69: ยอดที่ลูกค้าจ่ายจริงจากระบบออเดอร์ (ไม่นับยกเลิก/ยังไม่จ่าย) — วันที่ไม่มีออเดอร์ = 0 จริง
+        const v = marketOms.values.get(`${ch}:${date}`)
+        actual[ch] = v?.sales ?? 0; orders[ch] = v?.orders ?? 0
+      } else if (SYNCED.includes(ch)) {
         const m = metricMap.get(`${ch}:${date}`)
         // ยอดสุทธิ = ยอดชำระเงิน − มูลค่าออเดอร์ที่ยกเลิก/คืนเงินของวันนั้น (ตามวันที่สั่งซื้อ) — ยอดย้อนหลังจึงลดลงได้เมื่อมีการยกเลิกเพิ่ม
         // Shopee: เจ้าของสั่ง 29 พ.ย. 69 ให้ใช้ยอดตามหน้าหลัก Seller Centre ตรง ๆ (ชุด "ทำการสั่งซื้อ") → ไม่หักยกเลิก ไม่งั้นไม่ตรงกับ Shopee สักวัน
-        const cancelled = ch === 'shopee' ? 0 : cancellations.marketDaily.get(`${ch}:${date}`) ?? 0
+        // 4 ธ.ค. 69: TikTok / Lazada ก็ไม่หักแล้วเหมือนกัน (NO_CANCEL_DEDUCT) — ให้ตรงกับช่อง GMV ของหลังร้านทุกวัน
+        const cancelled = NO_CANCEL_DEDUCT.includes(ch) ? 0 : cancellations.marketDaily.get(`${ch}:${date}`) ?? 0
         actual[ch] = m ? Math.round((m.gmv - cancelled) * 100) / 100 : null
         orders[ch] = m ? m.orders : null
       } else {
@@ -258,11 +326,22 @@ export async function loadTargetData(from: string, to: string, config: TargetCon
         actual[ch] = picked.sales; orders[ch] = picked.orders
       }
     }
-    return { date, actual, orders, target: targetByDate[date] ?? {} }
+    // ยอดจ่ายจริงของมาร์เก็ตเพลส (ระบบออเดอร์ ไม่นับยกเลิก/ยังไม่จ่าย หลังส่วนลดแพลตฟอร์ม) ไว้เทียบกับยอดหลังร้าน
+    const paid: DayRow['paid'] = {}
+    if (marketOms.available && date >= MARKET_OMS_FROM && date <= today) for (const ch of SYNCED) paid[ch] = marketOms.values.get(`${ch}:${date}`)?.sales ?? 0
+    return { date, actual, orders, target: targetByDate[date] ?? {}, paid }
   })
 
   const freshness = {} as Record<TargetChannel, string | null>
   SYNCED.forEach((p, i) => { freshness[p] = latestRows[i]?.date ? dayKey(latestRows[i].date) : null })
+  // ใช้ยอดจากระบบออเดอร์ → "ข้อมูลครบถึง" = วันก่อนวันของรอบดึงที่สำเร็จล่าสุด (เวลาไทย)
+  // ดึงสำเร็จวันนี้ = ครบถึงเมื่อวาน · ค้างตั้งแต่เมื่อวานบ่าย = ครบถึงแค่วันก่อนนั้น → ขึ้น ⚠️ ในหน้าเป้าและสรุปเช้า
+  if (MARKET_MAIN_PAID && marketOms.available && to >= MARKET_OMS_FROM) for (const p of SYNCED) {
+    const ok = marketOms.lastOk.get(p)
+    if (!ok) continue
+    const okDay = new Date(new Date(ok).getTime() + 7 * 3600_000).toISOString().slice(0, 10)
+    freshness[p] = addDayKey(okDay, -1)
+  }
   // ช่องจากระบบออเดอร์: วันที่ไม่มีออเดอร์ได้ 0 ทุกวัน → "ข้อมูลถึง" ต้องดูวันล่าสุดที่มีออเดอร์จริง ไม่งั้นบอทล่มก็ยังขึ้นว่าสด
   for (const ch of CHANNEL_KEYS.filter(c => !SYNCED.includes(c))) {
     const fromOms = oms.available && OMS_CHANNELS.includes(ch)
@@ -270,6 +349,8 @@ export async function loadTargetData(from: string, to: string, config: TargetCon
   }
   const lastSync: Record<string, string | null> = {}
   SYNCED.forEach((p, i) => { lastSync[p] = lastSyncRows[i]?.createdAt ? new Date(lastSyncRows[i].createdAt).toISOString() : null })
+  if (MARKET_MAIN_PAID && marketOms.available && to >= MARKET_OMS_FROM) for (const p of SYNCED) if (marketOms.lastOk.get(p)) lastSync[p] = marketOms.lastOk.get(p)!
   if (!oms.available) console.error('targets: อ่านยอดจากระบบออเดอร์ไม่ได้', oms.error)
+  if (!marketOms.available) console.error('targets: อ่านยอดมาร์เก็ตเพลสจากระบบออเดอร์ไม่ได้ ใช้ยอดหลังร้านแทน', marketOms.error)
   return { rows, months: resolved, freshness, lastSync, cancellations: cancellations.totals, oms: { available: oms.available, from: OMS_SALES_FROM, ...(oms.available ? {} : { error: 'ยังอ่านยอดจากระบบออเดอร์ไม่ได้' }) } }
 }

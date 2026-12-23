@@ -1,6 +1,6 @@
-export const SHEET_ID = '1xm3-iZeG5EFJUv4vmXR3kpy8I-rQa-VBfp3aOplow5k'
+export const SHEET_ID = '1wa2Cz2-89jM5XdIVZneKGjG_VxrKsnTUBWGa-1oftP8'
 export const SHEET_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`
-export const REPORT_MONTH = '2026-10'
+export const REPORT_MONTH = '2026-12'
 export const channels = ['Facebook', 'Line', 'Tiktok', 'Shopee', 'Lazada', 'CRM'] as const
 export type Channel = typeof channels[number]
 export type Grid = unknown[][]
