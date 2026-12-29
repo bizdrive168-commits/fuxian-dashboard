@@ -17,6 +17,7 @@ import { TrafficPanel } from '@/components/ui/TrafficPanel'
 import { WeeklySummary } from '@/components/ui/WeeklySummary'
 import { FacebookAdsPanel } from '@/components/ui/FacebookAdsPanel'
 import { LineSalesPanel } from '@/components/ui/LineSalesPanel'
+import { OwnSummaryPanel } from '@/components/ui/OwnSummaryPanel'
 import { FacebookWeeklySummary } from '@/components/ui/FacebookWeeklySummary'
 import { useDateRange } from '@/lib/context/DateRangeContext'
 import { ShoppingBag, TrendingUp, Megaphone, ShoppingCart, BarChart3, RefreshCw, Upload, Eye } from 'lucide-react'
@@ -43,7 +44,7 @@ export default function DashboardPage() {
   const [refreshVersion, setRefreshVersion] = useState(0)
   const pending = useRef<AbortController | null>(null)
   const [loading, setLoading] = useState(true)
-  const [platform, setPlatform] = useState<'all' | 'shopee' | 'lazada' | 'tiktok' | 'facebook' | 'line'>('all')
+  const [platform, setPlatform] = useState<'all' | 'shopee' | 'lazada' | 'tiktok' | 'facebook' | 'line' | 'own'>('all')
   // undefined = ยังไม่โหลด, null = โหลดแล้วไม่มีข้อมูล — FacebookAdsPanel เป็นคนโหลดให้
   const [fbSnapshot, setFbSnapshot] = useState<any>(undefined)
 
@@ -51,7 +52,7 @@ export default function DashboardPage() {
   const data = loaded?.key === requestKey ? loaded.value : null
   const selected = selectedDateRange(range, customFrom, customTo)
   const period = { from: selected.from.toISOString().slice(0, 10), to: selected.to.toISOString().slice(0, 10) }
-  const channelLabel = platform === 'all' ? 'Shopee + Lazada + TikTok' : CHANNEL_LABELS[platform] ?? (platform === 'line' ? 'LINE' : 'Facebook')
+  const channelLabel = platform === 'all' ? 'Shopee + Lazada + TikTok' : CHANNEL_LABELS[platform] ?? (platform === 'own' ? 'Facebook + LINE + CRM' : platform === 'line' ? 'LINE' : 'Facebook')
   const scopeLabel = `${periodLabel(period)} · ${channelLabel}`
 
   const load = useCallback(async () => {
@@ -63,7 +64,7 @@ export default function DashboardPage() {
     setLoaded(null)
     const timer = setTimeout(() => controller.abort(), 20_000)
     try {
-      if (platform === 'facebook' || platform === 'line') return
+      if (platform === 'facebook' || platform === 'line' || platform === 'own') return
       const params = new URLSearchParams({ range, platform })
       if (range === 'custom' && customFrom && customTo) {
         params.set('from', customFrom); params.set('to', customTo)
@@ -173,6 +174,13 @@ export default function DashboardPage() {
             <span className="dot" style={{ background: '#06C755' }} aria-hidden="true" />
             LINE
           </button>
+          <button
+            onClick={() => setPlatform('own')}
+            className={`pill-tab ${platform === 'own' ? 'is-active' : ''}`}
+          >
+            <span className="dot" style={{ background: '#047857' }} aria-hidden="true" />
+            สรุปยอดเหลือ
+          </button>
           </div>
           {platform === 'all' && (
             <span className="text-[11px] text-gray-500">รวม Shopee · Lazada · TikTok (ไม่รวม Facebook · LINE)</span>
@@ -185,7 +193,7 @@ export default function DashboardPage() {
         </div>
         {error && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
         {/* ข้อมูลถึงวันไหนของแต่ละช่อง — ช่องไหน sync ค้างต้องเห็นทันที ไม่ใช่ไปเจอตอนตัวเลขเพี้ยน */}
-        {platform !== 'facebook' && platform !== 'line' && data?.freshness?.length > 0 && (
+        {platform !== 'facebook' && platform !== 'line' && platform !== 'own' && data?.freshness?.length > 0 && (
           <div className="flex items-center gap-2 flex-wrap text-[11px]">
             <span className="text-gray-400">ข้อมูลถึง:</span>
             {data.freshness.map((f: any) => {
@@ -213,7 +221,9 @@ export default function DashboardPage() {
 
         {/* Facebook = หน้าวิเคราะห์แอดโดยเฉพาะ (2 กล่อง: กระดานแอด + ยอดขายจากบอท)
             ช่องทางอื่นใช้ layout กำไร/funnel ปกติ */}
-        {platform === 'line' ? (
+        {platform === 'own' ? (
+          <OwnSummaryPanel key={refreshVersion} />
+        ) : platform === 'line' ? (
           <LineSalesPanel key={refreshVersion} />
         ) : platform === 'facebook' ? (
           <>
