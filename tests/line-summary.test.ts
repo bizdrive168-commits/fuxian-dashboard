@@ -8,7 +8,7 @@ const row = (date: string, sales: number | null, orders: number | null, target =
 test('LINE: รวมเฉพาะช่อง line หักต้นทุน 25% วันล่าสุดอยู่บน ไม่เอาวันอนาคต', () => {
   const s = lineSummary([row('2026-12-01', 2000, 1, 1000), row('2026-12-02', 0, 0, 1000), row('2026-12-03', 1000, 2, 1000), row('2026-12-04', null, null, 1000)], '2026-12-03')
   assert.equal(s.sales, 3000); assert.equal(s.orders, 3); assert.equal(s.aov, 1000)
-  assert.equal(s.cogs, 750); assert.equal(Math.round(s.left), Math.round(2250 - 18000 / 31 * 3)); assert.equal(s.target, 3000)
+  assert.equal(s.cogs, 750); assert.equal(Math.round(s.left), Math.round(2250 - 150 - 18000 / 31 * 3)); assert.equal(s.gift, 150); assert.equal(s.target, 3000)
   assert.equal(s.soldDays, 2); assert.equal(s.knownDays, 3)
   assert.equal(s.days[0].date, '2026-12-03'); assert.equal(s.days.length, 3)
 })

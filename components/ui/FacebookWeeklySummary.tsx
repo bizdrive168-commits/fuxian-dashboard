@@ -9,11 +9,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { TrendingUp, TrendingDown, Minus, CalendarRange } from 'lucide-react'
 import { formatCurrency, formatNumber } from '@/lib/utils/formatCurrency'
-import { OWN_COGS_PCT } from '@/lib/utils/ownCogs'
+import { OWN_COGS_PCT, OWN_GIFT_PCT } from '@/lib/utils/ownCogs'
 
 const FB = '#1877F2'
 const DAY_MS = 86_400_000
-const COGS = OWN_COGS_PCT / 100
+// ต้นทุนสินค้า + ของแถม รวมกัน (หักเป็น % ของยอดขายทั้งคู่)
+const COGS = (OWN_COGS_PCT + OWN_GIFT_PCT) / 100
 const BREAK_EVEN = 1 / (1 - COGS)
 
 interface DailyRow {
@@ -159,9 +160,9 @@ export function FacebookWeeklySummary({ snapshot }: { snapshot?: any }) {
     { label: 'ค่าโฆษณา', pick: p => p.spend, fmt: baht, good: 'neutral' },
 
     { group: 'ห่างจากขาดทุนแค่ไหน', label: 'ได้กลับมาจริง (ยอดจริง ÷ ค่าแอด)', pick: realRoas, fmt: times, good: 'up', salesBased: true },
-    { label: 'จุดคุ้มทุน (ต่ำกว่านี้ = ขาดทุน)', hint: `Facebook หักแค่ต้นทุนสินค้า ${OWN_COGS_PCT}% ไม่มีค่าคอมฯ แพลตฟอร์ม`, pick: () => BREAK_EVEN, fmt: times, good: 'neutral' },
+    { label: 'จุดคุ้มทุน (ต่ำกว่านี้ = ขาดทุน)', hint: `Facebook หักต้นทุนสินค้า ${OWN_COGS_PCT}% + ของแถม ${OWN_GIFT_PCT}% ไม่มีค่าคอมฯ แพลตฟอร์ม`, pick: () => BREAK_EVEN, fmt: times, good: 'neutral' },
     { label: 'ได้กลับมาตามที่แอดเคลม', pick: claimRoas, fmt: times, good: 'up' },
-    { label: 'กำไรสุทธิ', hint: `ยอดจริง − ต้นทุนสินค้า ${OWN_COGS_PCT}% − ค่าแอด`, pick: profitOf, fmt: baht, good: 'up', strong: true, salesBased: true },
+    { label: 'กำไรสุทธิ', hint: `ยอดจริง − ต้นทุนสินค้า ${OWN_COGS_PCT}% − ของแถม ${OWN_GIFT_PCT}% − ค่าแอด`, pick: profitOf, fmt: baht, good: 'up', strong: true, salesBased: true },
 
     { group: 'ทักแชท & การซื้อ', label: 'คนทักแชท', pick: p => p.messaging, fmt: num, good: 'up' },
     { label: 'ค่าแอดต่อการทัก 1 ครั้ง', hint: 'ยิ่งน้อยยิ่งดี', pick: p => (p.messaging > 0 ? p.spend / p.messaging : 0), fmt: baht, good: 'down' },

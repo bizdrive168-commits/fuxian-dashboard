@@ -12,7 +12,7 @@ import {
 import { formatCurrency, formatNumber, formatCompact } from '@/lib/utils/formatCurrency'
 import { useDateRange } from '@/lib/context/DateRangeContext'
 import { selectedDateRange, periodLabel, DATE_RANGE_LABELS } from '@/lib/utils/dateRange'
-import { OWN_COGS_PCT as FB_COGS_PCT } from '@/lib/utils/ownCogs'
+import { OWN_COGS_PCT as FB_COGS_PCT, OWN_GIFT_PCT as FB_GIFT_PCT } from '@/lib/utils/ownCogs'
 
 const tooltipStyle = { backgroundColor: '#1a1a1a', border: '1px solid #333', borderRadius: 8, color: '#fff', fontSize: 12 }
 const FB = '#1877F2'
@@ -121,8 +121,8 @@ const STATUS_TH: Record<string, { label: string; color: string }> = {
 }
 
 // ต้นทุนสินค้า % มาจาก lib/utils/ownCogs.ts (เจ้าของกำหนด ไม่ใช้เรตของ marketplace)
-// เหลือ = ยอดขายจริง − ต้นทุน − ค่าแอด · ROAS คุ้มทุน = 1 ÷ (1 − ต้นทุน%)
-const FB_BREAKEVEN_ROAS = 1 / (1 - FB_COGS_PCT / 100)
+// เหลือ = ยอดขายจริง − ต้นทุน − ของแถม − ค่าแอด · ROAS คุ้มทุน = 1 ÷ (1 − ต้นทุน% − ของแถม%)
+const FB_BREAKEVEN_ROAS = 1 / (1 - (FB_COGS_PCT + FB_GIFT_PCT) / 100)
 const profitColor = (v: number) => (v >= 0 ? '#10B981' : '#ef4444')
 
 function roasColor(roas: number): string {
@@ -304,10 +304,12 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
   // ต่อคำสั่งซื้อ — คิดต้นทุนแบบ Facebook: ต้นทุนสินค้า (COGS) + ค่าแอด เท่านั้น
   // ไม่มีค่าคอมมิชชั่น/ค่าธุรกรรมแพลตฟอร์ม (ต่างจาก Shopee/Lazada/TikTok)
   const cogsRate = FB_COGS_PCT / 100
+  const giftRate = FB_GIFT_PCT / 100
   const aov = t.purchases > 0 ? t.adRevenue / t.purchases : 0
   const adPerOrder = t.purchases > 0 ? t.spend / t.purchases : 0
   const cogsPerOrder = aov * cogsRate
-  const profitPerOrder = aov - cogsPerOrder - adPerOrder
+  const giftPerOrder = aov * giftRate
+  const profitPerOrder = aov - cogsPerOrder - giftPerOrder - adPerOrder
 
   const compareVisible = showAllCompare ? view.compareRows : view.compareRows.slice(0, 10)
   const cmpTotals = view.compareRows.reduce((a, r) => ({
@@ -318,7 +320,8 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
     days: a.days + 1, sales: a.sales + (r.sales ?? 0), spend: a.spend + r.spend,
   }), { days: 0, sales: 0, spend: 0 })
   const pfCogs = pf.sales * cogsRate
-  const pfLeft = pf.sales - pfCogs - pf.spend
+  const pfGift = pf.sales * giftRate
+  const pfLeft = pf.sales - pfCogs - pfGift - pf.spend
   const pfPct = pf.sales > 0 ? pfLeft / pf.sales * 100 : 0
   const pfRoas = pf.spend > 0 ? pf.sales / pf.spend : 0
 
@@ -401,10 +404,10 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
           <div className="flex items-center gap-2 mb-3 flex-wrap">
             <span className="kicker">ต่อคำสั่งซื้อ</span>
             <span className="text-xs text-gray-500">
-              Facebook หักแค่ต้นทุนสินค้า {FB_COGS_PCT}% + ค่าแอด (ไม่มีค่าคอมฯ/ค่าธุรกรรม) · ฐานยอดที่แอดเคลม
+              Facebook หักต้นทุนสินค้า {FB_COGS_PCT}% + ของแถม {FB_GIFT_PCT}% + ค่าแอด (ไม่มีค่าคอมฯ/ค่าธุรกรรม) · ฐานยอดที่แอดเคลม
             </span>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
             <div className="rounded-xl bg-soft p-3 border border-line">
               <div className="text-xs text-gray-500 mb-0.5">จำนวนคำสั่งซื้อ</div>
               <div className="text-2xl font-black text-gray-900 leading-none">{formatNumber(t.purchases)}</div>
@@ -421,6 +424,11 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
               <div className="text-xs text-gray-500 mt-1">{FB_COGS_PCT}% ของ AOV</div>
             </div>
             <div className="rounded-xl bg-soft p-3 border border-line">
+              <div className="text-xs text-gray-500 mb-0.5">ของแถม/ออเดอร์</div>
+              <div className="text-2xl font-black leading-none" style={{ color: '#7E22CE' }}>{formatCurrency(giftPerOrder)}</div>
+              <div className="text-xs text-gray-500 mt-1">{FB_GIFT_PCT}% ของ AOV</div>
+            </div>
+            <div className="rounded-xl bg-soft p-3 border border-line">
               <div className="text-xs text-gray-500 mb-0.5">ค่าแอด/ออเดอร์</div>
               <div className="text-2xl font-black leading-none" style={{ color: '#F97316' }}>{formatCurrency(adPerOrder)}</div>
               <div className="text-xs text-gray-500 mt-1">ค่าแอด ÷ จำนวนออเดอร์</div>
@@ -429,7 +437,7 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
               <div className="text-xs text-gray-500 mb-0.5">กำไรสุทธิ/ออเดอร์</div>
               <div className="text-2xl font-black leading-none"
                 style={{ color: profitPerOrder >= 0 ? '#10B981' : '#ef4444' }}>{formatCurrency(profitPerOrder)}</div>
-              <div className="text-xs text-gray-500 mt-1">หลังหักต้นทุน + ค่าแอด</div>
+              <div className="text-xs text-gray-500 mt-1">หลังหักต้นทุน + ของแถม + ค่าแอด</div>
             </div>
           </div>
         </div>
@@ -460,12 +468,12 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
       {pf.days > 0 && (
         <div className="card p-4">
           <div className="flex items-center gap-2 mb-3 flex-wrap">
-            <span className="kicker" style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>เหลือหลังต้นทุน + ค่าแอด</span>
+            <span className="kicker" style={{ background: 'linear-gradient(135deg, #10B981, #059669)' }}>เหลือหลังต้นทุน + ของแถม + ค่าแอด</span>
             <span className="text-xs text-gray-500">
-              ยอดขายจริง − ต้นทุนสินค้า {FB_COGS_PCT}% − ค่าแอด · {pf.days} วันที่มียอดขาย · ยังไม่หักค่าส่ง/ค่า COD/ค่าแพ็ก/เงินเดือนแอดมิน
+              ยอดขายจริง − ต้นทุนสินค้า {FB_COGS_PCT}% − ของแถม {FB_GIFT_PCT}% − ค่าแอด · {pf.days} วันที่มียอดขาย · ยังไม่หักค่าส่ง/ค่า COD/ค่าแพ็ก/เงินเดือนแอดมิน
             </span>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <div className="rounded-xl bg-soft p-3 border border-line">
               <div className="text-xs text-gray-500 mb-0.5">ยอดขายจริง</div>
               <div className="text-2xl font-black leading-none" style={{ color: FB }}>{formatCurrency(pf.sales)}</div>
@@ -475,6 +483,11 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
               <div className="text-xs text-gray-500 mb-0.5">− ต้นทุนสินค้า {FB_COGS_PCT}%</div>
               <div className="text-2xl font-black leading-none" style={{ color: '#ef4444' }}>{formatCurrency(pfCogs)}</div>
               <div className="text-xs text-gray-500 mt-1">{FB_COGS_PCT}% ของยอดขายจริง</div>
+            </div>
+            <div className="rounded-xl bg-soft p-3 border border-line">
+              <div className="text-xs text-gray-500 mb-0.5">− ของแถม {FB_GIFT_PCT}%</div>
+              <div className="text-2xl font-black leading-none" style={{ color: '#7E22CE' }}>{formatCurrency(pfGift)}</div>
+              <div className="text-xs text-gray-500 mt-1">{FB_GIFT_PCT}% ของยอดขายจริง</div>
             </div>
             <div className="rounded-xl bg-soft p-3 border border-line">
               <div className="text-xs text-gray-500 mb-0.5">− ค่าแอด</div>
@@ -497,13 +510,13 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
       {/* ตารางเทียบรายวัน: ยอดจริง vs ยอดที่แอดเคลม vs ค่าแอด */}
       {view.compareRows.length > 0 && (
         <div className="glass-card p-4">
-          <h3 className="text-sm font-bold text-gray-800 mb-1">เทียบรายวัน: ยอดขายจริง vs ยอดที่แอดเคลม vs ค่าแอด · เหลือหลังต้นทุน {FB_COGS_PCT}%</h3>
+          <h3 className="text-sm font-bold text-gray-800 mb-1">เทียบรายวัน: ยอดขายจริง vs ยอดที่แอดเคลม vs ค่าแอด · เหลือหลังต้นทุน {FB_COGS_PCT}% + ของแถม {FB_GIFT_PCT}%</h3>
           <p className="text-xs text-gray-500 mb-3">
             💬 &quot;ยอดขายจริง&quot; = ยอดออเดอร์เพจจากระบบออเดอร์{snap.salesSource ? ` (ตั้งแต่ ${snap.salesSource.from})` : ''} หรือสรุปยอดของบอทในวันก่อนหน้า
             (&quot;—&quot; = ไม่มีข้อมูลวันนั้น) · &quot;ยอดที่แอดเคลม&quot; = Facebook เคลมเองจาก attribution
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs min-w-[820px]">
+            <table className="w-full text-xs min-w-[900px]">
               <thead>
                 <tr className="text-gray-500 border-b border-gray-200">
                   <th className="text-left py-2 pr-3">วันที่</th>
@@ -513,6 +526,7 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
                   <th className="text-right py-2 pr-3">ROAS จริง</th>
                   <th className="text-right py-2 pr-3">ROAS เคลม</th>
                   <th className="text-right py-2 pr-3 border-l border-gray-200 pl-3">ต้นทุน {FB_COGS_PCT}%</th>
+                  <th className="text-right py-2 pr-3">ของแถม {FB_GIFT_PCT}%</th>
                   <th className="text-right py-2 pr-3">เหลือ</th>
                   <th className="text-right py-2">% เหลือ</th>
                 </tr>
@@ -532,6 +546,9 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
                   <td className="py-2 pr-3 pl-3 text-right border-l border-gray-200" style={{ color: '#ef4444' }}>
                     {pf.days > 0 ? formatCurrency(pfCogs) : '—'}
                   </td>
+                  <td className="py-2 pr-3 text-right" style={{ color: '#7E22CE' }}>
+                    {pf.days > 0 ? formatCurrency(pfGift) : '—'}
+                  </td>
                   <td className="py-2 pr-3 text-right" style={{ color: pf.days > 0 ? profitColor(pfLeft) : '#94a3b8' }}>
                     {pf.days > 0 ? formatCurrency(pfLeft) : '—'}
                   </td>
@@ -543,7 +560,8 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
                   const roasReal = r.sales != null && r.spend > 0 ? r.sales / r.spend : null
                   const roasClaim = r.spend > 0 ? r.adRevenue / r.spend : null
                   const cogs = r.sales != null ? r.sales * cogsRate : null
-                  const left = r.sales != null ? r.sales - (cogs ?? 0) - r.spend : null
+                  const gift = r.sales != null ? r.sales * giftRate : null
+                  const left = r.sales != null ? r.sales - (cogs ?? 0) - (gift ?? 0) - r.spend : null
                   const leftPct = left != null && r.sales ? left / r.sales * 100 : null
                   return (
                     <tr key={i} className="border-b border-gray-100 table-row-hover">
@@ -563,6 +581,9 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
                       </td>
                       <td className="py-2 pr-3 pl-3 text-right text-gray-600 border-l border-gray-100">
                         {cogs != null ? formatCurrency(cogs) : '—'}
+                      </td>
+                      <td className="py-2 pr-3 text-right text-gray-600">
+                        {gift != null ? formatCurrency(gift) : '—'}
                       </td>
                       <td className="py-2 pr-3 text-right font-bold" style={{ color: left != null ? profitColor(left) : '#94a3b8' }}>
                         {left != null ? formatCurrency(left) : '—'}

@@ -6,7 +6,7 @@ import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 import { formatCurrency, formatNumber, formatCompact } from '@/lib/utils/formatCurrency'
 import { useDateRange } from '@/lib/context/DateRangeContext'
 import { selectedDateRange, periodLabel } from '@/lib/utils/dateRange'
-import { lineSummary, LINE_COGS_PCT, LINE_MONTHLY_EXPENSE } from '@/lib/line/summary'
+import { lineSummary, LINE_COGS_PCT, LINE_GIFT_PCT, LINE_MONTHLY_EXPENSE } from '@/lib/line/summary'
 import type { DayRow } from '@/lib/targets/model'
 
 const GREEN = '#06C755'
@@ -105,12 +105,13 @@ export function LineSalesPanel() {
 
           <div className="card p-4">
             <div className="flex items-center gap-2 mb-3 flex-wrap">
-              <span className="kicker" style={{ background: `linear-gradient(135deg, ${GREEN}, ${DARK})` }}>เหลือหลังต้นทุน + ค่าใช้จ่าย</span>
-              <span className="text-xs text-gray-500">ต้นทุนสินค้า {LINE_COGS_PCT}% · ค่าใช้จ่าย LINE {formatCurrency(LINE_MONTHLY_EXPENSE)}/เดือน เฉลี่ยรายวันตามช่วงที่เลือก · ยังไม่หักค่าส่ง/ค่า COD/ค่าแพ็ก</span>
+              <span className="kicker" style={{ background: `linear-gradient(135deg, ${GREEN}, ${DARK})` }}>เหลือหลังต้นทุน + ของแถม + ค่าใช้จ่าย</span>
+              <span className="text-xs text-gray-500">ต้นทุนสินค้า {LINE_COGS_PCT}% · ของแถม {LINE_GIFT_PCT}% · ค่าใช้จ่าย LINE {formatCurrency(LINE_MONTHLY_EXPENSE)}/เดือน เฉลี่ยรายวันตามช่วงที่เลือก · ยังไม่หักค่าส่ง/ค่า COD/ค่าแพ็ก</span>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
               <Tile label="ยอดขาย" value={formatCurrency(s.sales)} color={DARK} sub="จากออเดอร์ในกลุ่ม" />
               <Tile label={`− ต้นทุนสินค้า ${LINE_COGS_PCT}%`} value={formatCurrency(s.cogs)} color="#B91C1C" sub={`${LINE_COGS_PCT}% ของยอดขาย`} />
+              <Tile label={`− ของแถม ${LINE_GIFT_PCT}%`} value={formatCurrency(s.gift)} color="#7E22CE" sub={`${LINE_GIFT_PCT}% ของยอดขาย`} />
               <Tile label="− ค่าใช้จ่าย LINE" value={formatCurrency(s.expense)} color="#C2410C" sub={`${s.knownDays} วัน จาก ${formatCurrency(LINE_MONTHLY_EXPENSE)}/เดือน`} />
               <Tile strong label="= เหลือ" value={formatCurrency(s.left)} color={leftColor(s.left)} sub={s.sales > 0 ? `${(s.left / s.sales * 100).toFixed(1)}% ของยอดขาย` : 'ยังไม่มียอดขาย'} />
             </div>
@@ -138,7 +139,7 @@ export function LineSalesPanel() {
           <div className="glass-card p-4">
             <h3 className="text-sm font-bold text-gray-800 mb-3">ตารางรายวัน</h3>
             <div className="overflow-x-auto">
-              <table className="w-full text-xs min-w-[640px] tabular-nums">
+              <table className="w-full text-xs min-w-[720px] tabular-nums">
                 <thead>
                   <tr className="text-gray-500 border-b border-gray-200">
                     <th className="text-left py-2 pr-3">วันที่</th>
@@ -146,6 +147,7 @@ export function LineSalesPanel() {
                     <th className="text-right py-2 pr-3">ออเดอร์</th>
                     <th className="text-right py-2 pr-3">เฉลี่ย/ออเดอร์</th>
                     <th className="text-right py-2 pr-3">ต้นทุน {LINE_COGS_PCT}%</th>
+                    <th className="text-right py-2 pr-3">ของแถม {LINE_GIFT_PCT}%</th>
                     <th className="text-right py-2 pr-3">ค่าใช้จ่าย</th>
                     <th className="text-right py-2">เหลือ</th>
                   </tr>
@@ -157,6 +159,7 @@ export function LineSalesPanel() {
                     <td className="py-2 pr-3 text-right">{s.orders != null ? formatNumber(s.orders) : '—'}</td>
                     <td className="py-2 pr-3 text-right">{s.aov != null ? formatCurrency(s.aov) : '—'}</td>
                     <td className="py-2 pr-3 text-right">{formatCurrency(s.cogs)}</td>
+                    <td className="py-2 pr-3 text-right">{formatCurrency(s.gift)}</td>
                     <td className="py-2 pr-3 text-right">{formatCurrency(s.expense)}</td>
                     <td className="py-2 text-right" style={{ color: leftColor(s.left) }}>{formatCurrency(s.left)}</td>
                   </tr>
@@ -167,6 +170,7 @@ export function LineSalesPanel() {
                       <td className="py-2 pr-3 text-right">{d.orders != null ? formatNumber(d.orders) : '—'}</td>
                       <td className="py-2 pr-3 text-right">{d.sales != null && d.orders ? formatCurrency(d.sales / d.orders) : '—'}</td>
                       <td className="py-2 pr-3 text-right">{d.cogs != null ? formatCurrency(d.cogs) : '—'}</td>
+                      <td className="py-2 pr-3 text-right">{d.gift != null ? formatCurrency(d.gift) : '—'}</td>
                       <td className="py-2 pr-3 text-right">{d.expense != null ? formatCurrency(d.expense) : '—'}</td>
                       <td className="py-2 text-right font-bold" style={{ color: d.left != null ? leftColor(d.left) : '#64748b' }}>{d.left != null ? formatCurrency(d.left) : '—'}</td>
                     </tr>
