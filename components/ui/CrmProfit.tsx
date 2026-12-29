@@ -12,7 +12,7 @@ export function CrmProfit({ sales, days, periodLabel }: { sales: number; days: n
   ]
   return <section className="glass-card p-5 space-y-3">
     <h2 className="font-semibold">เหลือหลังต้นทุน · {periodLabel}</h2>
-    <p className="text-xs text-gray-500">ยอดขาย − ต้นทุน {CRM_COGS_PCT}% · ยังไม่หักของแถม ค่าส่ง ค่า COD และเงินเดือน/ค่าคอมทีม · เปลี่ยนตามช่วงเวลาที่เลือกด้านบน</p>
+    <p className="text-xs text-gray-500">ยอดขาย − ต้นทุน {CRM_COGS_PCT}% · ต้นทุนนี้รวมของแถมและค่าใช้จ่ายทั้งหมดแล้ว ไม่มีรายการหักเพิ่ม · เปลี่ยนตามช่วงเวลาที่เลือกด้านบน</p>
     <div className="grid gap-3 sm:grid-cols-3">{tiles.map(t => <div key={t.label} className={`rounded-xl border p-3 ${t.box}`}>
       <div className="text-xs text-gray-600">{t.label}</div>
       <div className={`mt-0.5 text-2xl font-black tabular-nums ${t.color}`}>{baht(t.value)}</div>
