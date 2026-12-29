@@ -12,6 +12,7 @@ import {
 import { formatCurrency, formatNumber, formatCompact } from '@/lib/utils/formatCurrency'
 import { useDateRange } from '@/lib/context/DateRangeContext'
 import { selectedDateRange, periodLabel, DATE_RANGE_LABELS } from '@/lib/utils/dateRange'
+import { OWN_COGS_PCT as FB_COGS_PCT } from '@/lib/utils/ownCogs'
 
 const tooltipStyle = { backgroundColor: '#1a1a1a', border: '1px solid #333', borderRadius: 8, color: '#fff', fontSize: 12 }
 const FB = '#1877F2'
@@ -119,9 +120,8 @@ const STATUS_TH: Record<string, { label: string; color: string }> = {
   WITH_ISSUES: { label: 'มีปัญหา', color: '#ef4444' },
 }
 
-// เจ้าของกำหนด 29 ธ.ค. 69: Facebook คิดต้นทุนสินค้าคงที่ 20% ของยอดขาย (ไม่ใช้ DEFAULT_FEE_RATES.cogs 30% ของ marketplace)
-// เหลือ = ยอดขายจริง − ต้นทุน 20% − ค่าแอด · ROAS คุ้มทุน = 1 ÷ (1 − 20%) = 1.25x
-export const FB_COGS_PCT = 20
+// ต้นทุนสินค้า % มาจาก lib/utils/ownCogs.ts (เจ้าของกำหนด ไม่ใช้เรตของ marketplace)
+// เหลือ = ยอดขายจริง − ต้นทุน − ค่าแอด · ROAS คุ้มทุน = 1 ÷ (1 − ต้นทุน%)
 const FB_BREAKEVEN_ROAS = 1 / (1 - FB_COGS_PCT / 100)
 const profitColor = (v: number) => (v >= 0 ? '#10B981' : '#ef4444')
 
@@ -313,7 +313,7 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
   const cmpTotals = view.compareRows.reduce((a, r) => ({
     sales: a.sales + (r.sales ?? 0), adRevenue: a.adRevenue + r.adRevenue, spend: a.spend + r.spend,
   }), { sales: 0, adRevenue: 0, spend: 0 })
-  // กำไรหลังต้นทุน 20% + ค่าแอด — นับเฉพาะวันที่มียอดขายจริง (วันที่ยังไม่มียอด เช่นวันนี้ ไม่เอาค่าแอดมาหักให้ติดลบหลอก)
+  // กำไรหลังต้นทุน + ค่าแอด — นับเฉพาะวันที่มียอดขายจริง (วันที่ยังไม่มียอด เช่นวันนี้ ไม่เอาค่าแอดมาหักให้ติดลบหลอก)
   const pf = view.compareRows.filter(r => r.sales != null).reduce((a, r) => ({
     days: a.days + 1, sales: a.sales + (r.sales ?? 0), spend: a.spend + r.spend,
   }), { days: 0, sales: 0, spend: 0 })
@@ -456,7 +456,7 @@ export function FacebookAdsPanel({ onSnapshot }: { onSnapshot?: (snap: any) => v
         </div>
       )}
 
-      {/* แถบกำไร: ยอดขายจริง − ต้นทุน 20% − ค่าแอด */}
+      {/* แถบกำไร: ยอดขายจริง − ต้นทุน − ค่าแอด */}
       {pf.days > 0 && (
         <div className="card p-4">
           <div className="flex items-center gap-2 mb-3 flex-wrap">
