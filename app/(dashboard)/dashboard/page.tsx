@@ -52,7 +52,7 @@ export default function DashboardPage() {
   const data = loaded?.key === requestKey ? loaded.value : null
   const selected = selectedDateRange(range, customFrom, customTo)
   const period = { from: selected.from.toISOString().slice(0, 10), to: selected.to.toISOString().slice(0, 10) }
-  const channelLabel = platform === 'all' ? 'Shopee + Lazada + TikTok' : CHANNEL_LABELS[platform] ?? (platform === 'own' ? 'Facebook + LINE + CRM' : platform === 'line' ? 'LINE' : 'Facebook')
+  const channelLabel = platform === 'all' ? 'Shopee + Lazada + TikTok' : CHANNEL_LABELS[platform] ?? (platform === 'own' ? 'ทุกช่องทาง' : platform === 'line' ? 'LINE' : 'Facebook')
   const scopeLabel = `${periodLabel(period)} · ${channelLabel}`
 
   const load = useCallback(async () => {
